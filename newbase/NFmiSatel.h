@@ -16,6 +16,7 @@
 
 #include "NFmiString.h"
 #include <sys/stat.h>
+#include <cstring>
 #include <iostream>
 
 //! Undocumented
@@ -95,7 +96,8 @@ inline NFmiSatel::NFmiSatel(const NFmiSatel& theSatel)
   itsSatelName = theSatel.itsSatelName;
   itsSatelDataSize = theSatel.itsSatelDataSize;
   itsSatelData = new char[itsSatelDataSize];
-  strcpy(itsSatelData, theSatel.itsSatelData);
+  if (theSatel.itsSatelData != nullptr && itsSatelDataSize > 0)
+    memcpy(itsSatelData, theSatel.itsSatelData, itsSatelDataSize);
 }
 
 // ----------------------------------------------------------------------

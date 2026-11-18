@@ -25,7 +25,7 @@
 Summary: newbase library
 Name: %{SPECNAME}
 Version: 26.12.4
-Release: 1%{?dist}.fmi
+Release: 2%{?dist}.fmi
 License: MIT
 Group: Development/Libraries
 URL: https://github.com/fmidev/smartmet-library-newbase
@@ -168,6 +168,9 @@ for dir in /usr/lib64/python3*/site-packages; do if [ -L $dir/newbase.so ] ; the
 fi
 
 %changelog
+* Fri Dec 04 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.4-2.fmi
+- NFmiCmdLine, NFmiString and NFmiSatel copy strings with explicit lengths instead of strcpy and strcat
+
 * Fri Dec 4 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.4-1.fmi
 - Local and UTC time conversions use the date library instead of libc to avoid the global time zone lock
 - Added NFmiLocalZone, and NFmiTime::ResetLocalZone to be called if TZ is changed during program execution

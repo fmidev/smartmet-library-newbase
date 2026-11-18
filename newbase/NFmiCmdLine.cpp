@@ -103,6 +103,18 @@
 #include <cstring>
 #include <string>
 
+namespace
+{
+// A new[] allocated copy of a C string
+char *new_cstring(const char *theString)
+{
+  const std::size_t n = strlen(theString) + 1;
+  auto *copy = new char[n];
+  memcpy(copy, theString, n);
+  return copy;
+}
+}  // namespace
+
 using namespace std;
 
 // ----------------------------------------------------------------------
@@ -139,8 +151,7 @@ NFmiCmdLine::NFmiCmdLine(const NFmiString& theString, const char* optallow)
     while (GetSpaceStringValue(theStringBuffer, theValue))
     {
       // codechecker_false_positive [security.ArrayBound] argc is counted with the same parser
-      argv[k] = new char[theValue.GetLen() + 1];
-      strcpy(argv[k++], theValue);
+      argv[k++] = new_cstring(theValue);
     }
 
     Init(argc, const_cast<const char **>(argv), optallow);
@@ -295,8 +306,7 @@ bool NFmiCmdLine::ParseOptions(int &i)
       {
         if (mode == '!' || itsArgv[i][0] != '-')  // We do have a value for the previous option
         {
-          itsOptionValues[itsOptionCount] = new char[strlen(itsArgv[i]) + 1];
-          strcpy(itsOptionValues[itsOptionCount], itsArgv[i]);
+          itsOptionValues[itsOptionCount] = new_cstring(itsArgv[i]);
           i++;
         }
       }
@@ -340,8 +350,7 @@ void NFmiCmdLine::Init(int argc, const char **argv, const char *optallow)
     // Copy the arguments to the safe object
     for (i = 0; i < itsArgc; i++)
     {
-      itsArgv[i] = new char[strlen(argv[i]) + 1];
-      strcpy(itsArgv[i], argv[i]);
+      itsArgv[i] = new_cstring(argv[i]);
       itsOptionLetters[i] = '?';
       itsOptionValues[i] = nullptr;
       itsParameters[i] = nullptr;
@@ -352,13 +361,11 @@ void NFmiCmdLine::Init(int argc, const char **argv, const char *optallow)
     p = optallow;
     if (p == nullptr)
       p = nopt;
-    itsOptionsAllowed = new char[strlen(p) + 1];
-    strcpy(itsOptionsAllowed, p);
+    itsOptionsAllowed = new_cstring(p);
     // Save Command
     // An empty command line string has no command either
     const char *command = (itsArgc > 0 ? itsArgv[0] : "");
-    itsCommand = new char[strlen(command) + 1];
-    strcpy(itsCommand, command);
+    itsCommand = new_cstring(command);
 
     // Dig Out & save option letters & values
     i = 1;
@@ -369,8 +376,7 @@ void NFmiCmdLine::Init(int argc, const char **argv, const char *optallow)
     int j = 0;
     while (i < itsArgc)
     {
-      itsParameters[j] = new char[strlen(argv[i]) + 1];
-      strcpy(itsParameters[j++], itsArgv[i++]);
+      itsParameters[j++] = new_cstring(itsArgv[i++]);
     }
   }
   catch (...)

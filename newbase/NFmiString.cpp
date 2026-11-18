@@ -294,21 +294,21 @@ NFmiString &NFmiString::Add(const unsigned char *aChar)
 {
   try
   {
-    if (fReservedLength <=
-        static_cast<long>(fLength + strlen(reinterpret_cast<const char *>(aChar))))
+    const std::size_t addLength = strlen(reinterpret_cast<const char *>(aChar));
+    if (fReservedLength <= static_cast<long>(fLength + addLength))
     {
-      fReservedLength = fLength + strlen(reinterpret_cast<const char *>(aChar)) + 1;
+      fReservedLength = fLength + addLength + 1;
       auto *aHelp = new unsigned char[fReservedLength];
-      strcpy(reinterpret_cast<char *>(aHelp), reinterpret_cast<char *>(fChar));
+      memcpy(aHelp, fChar, fLength);
       // Append before deleting the old buffer: aChar may point to it (str += str)
-      strcat(reinterpret_cast<char *>(aHelp), reinterpret_cast<const char *>(aChar));
-      fLength += strlen(reinterpret_cast<const char *>(aChar));
+      memcpy(aHelp + fLength, aChar, addLength + 1);  // with the terminating zero
+      fLength += addLength;
       delete[] fChar;
       fChar = aHelp;
       return *this;
     }
-    strcat(reinterpret_cast<char *>(fChar), reinterpret_cast<const char *>(aChar));
-    fLength += strlen(reinterpret_cast<const char *>(aChar));
+    memcpy(fChar + fLength, aChar, addLength + 1);  // with the terminating zero
+    fLength += addLength;
 
     return *this;
   }
