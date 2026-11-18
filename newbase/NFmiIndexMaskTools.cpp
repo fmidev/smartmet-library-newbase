@@ -590,7 +590,9 @@
 #include "NFmiSvgPath.h"
 #include "NFmiSvgTools.h"
 #include <macgyver/Exception.h>
+#include <algorithm>
 #include <cmath>
+#include <limits>
 
 // Implementation hiding detail functions
 
@@ -599,6 +601,164 @@ namespace
 //! The factor by which we reduce grid resolution for distance calculations
 
 const double resolution_factor = 1.0 / 4;
+
+// ----------------------------------------------------------------------
+/*!
+ * \brief Path points in world coordinates with their bounding box
+ *
+ * The bounding box is used for limiting grid scans to the part of
+ * the grid the path may affect.
+ */
+// ----------------------------------------------------------------------
+
+class PathTree
+{
+ public:
+  void Insert(const NFmiPoint& thePoint)
+  {
+    itsTree.Insert(thePoint);
+    itsXmin = std::min(itsXmin, thePoint.X());
+    itsXmax = std::max(itsXmax, thePoint.X());
+    itsYmin = std::min(itsYmin, thePoint.Y());
+    itsYmax = std::max(itsYmax, thePoint.Y());
+  }
+
+  // Not all path points could be projected, the bounding box is not reliable
+  void SetIncomplete() { itsComplete = false; }
+
+  bool NearestPoint(NFmiPoint& theClosest, const NFmiPoint& thePoint) const
+  {
+    return itsTree.NearestPoint(theClosest, thePoint);
+  }
+
+  bool NearestPoint(NFmiPoint& theClosest, const NFmiPoint& thePoint, double theRadius) const
+  {
+    return itsTree.NearestPoint(theClosest, thePoint, theRadius);
+  }
+
+  bool HasBoundingBox() const { return itsComplete && itsXmin <= itsXmax && itsYmin <= itsYmax; }
+  double Xmin() const { return itsXmin; }
+  double Xmax() const { return itsXmax; }
+  double Ymin() const { return itsYmin; }
+  double Ymax() const { return itsYmax; }
+
+ private:
+  NFmiNearTree<NFmiPoint> itsTree;
+  bool itsComplete = true;
+  double itsXmin = std::numeric_limits<double>::infinity();
+  double itsXmax = -std::numeric_limits<double>::infinity();
+  double itsYmin = std::numeric_limits<double>::infinity();
+  double itsYmax = -std::numeric_limits<double>::infinity();
+};
+
+// ----------------------------------------------------------------------
+/*!
+ * \brief Half open grid index range [i1,i2) x [j1,j2)
+ */
+// ----------------------------------------------------------------------
+
+struct GridRange
+{
+  unsigned long i1 = 0;
+  unsigned long i2 = 0;
+  unsigned long j1 = 0;
+  unsigned long j2 = 0;
+};
+
+// ----------------------------------------------------------------------
+/*!
+ * \brief Limit one grid dimension to the given world coordinate range
+ *
+ * \param theSize The grid size in the dimension
+ * \param theOrigin The world coordinate of grid index 0
+ * \param theStep The world coordinate step between grid indices
+ * \param theMin The minimum world coordinate of interest
+ * \param theMax The maximum world coordinate of interest
+ * \param theStart The first index to scan
+ * \param theEnd One past the last index to scan
+ */
+// ----------------------------------------------------------------------
+
+void LimitRange(unsigned long theSize,
+                double theOrigin,
+                double theStep,
+                double theMin,
+                double theMax,
+                unsigned long& theStart,
+                unsigned long& theEnd)
+{
+  // Extra grid cells to cover the finite sampling resolution of the path
+  const double extra_cells = 2;
+
+  double lo = (theMin - theOrigin) / theStep;
+  double hi = (theMax - theOrigin) / theStep;
+  if (lo > hi)
+    std::swap(lo, hi);
+
+  lo = std::floor(lo - extra_cells);
+  hi = std::ceil(hi + extra_cells);
+
+  if (!std::isfinite(lo) || !std::isfinite(hi))
+    return;
+
+  if (hi < 0 || lo > static_cast<double>(theSize - 1))
+  {
+    theStart = 0;
+    theEnd = 0;
+    return;
+  }
+
+  if (lo > 0)
+    theStart = static_cast<unsigned long>(lo);
+  if (hi < static_cast<double>(theSize - 1))
+    theEnd = static_cast<unsigned long>(hi) + 1;
+}
+
+// ----------------------------------------------------------------------
+/*!
+ * \brief Find the part of the grid within the given distance from the path
+ *
+ * Grid points are equidistant in world coordinates, hence the bounding
+ * box of the path can be converted directly into a grid index range.
+ * The full grid is returned if the bounding box is not known.
+ *
+ * \param theGrid The grid
+ * \param theTree The path points
+ * \param theMargin The distance in meters
+ */
+// ----------------------------------------------------------------------
+
+GridRange FindRange(const NFmiGrid& theGrid, const PathTree& theTree, double theMargin)
+{
+  const unsigned long nx = theGrid.XNumber();
+  const unsigned long ny = theGrid.YNumber();
+
+  GridRange range;
+  range.i2 = nx;
+  range.j2 = ny;
+
+  if (!theTree.HasBoundingBox() || nx < 2 || ny < 2 || !std::isfinite(theMargin))
+    return range;
+
+  const NFmiPoint p0 = theGrid.GridToWorldXY(0, 0);
+  const NFmiPoint p1 = theGrid.GridToWorldXY(nx - 1, ny - 1);
+
+  const double dx = (p1.X() - p0.X()) / (nx - 1);
+  const double dy = (p1.Y() - p0.Y()) / (ny - 1);
+
+  if (!std::isfinite(dx) || !std::isfinite(dy) || dx == 0 || dy == 0)
+    return range;
+
+  const double margin = std::max(0.0, theMargin);
+
+  LimitRange(nx, p0.X(), dx, theTree.Xmin() - margin, theTree.Xmax() + margin, range.i1, range.i2);
+  LimitRange(ny, p0.Y(), dy, theTree.Ymin() - margin, theTree.Ymax() + margin, range.j1, range.j2);
+
+  if (range.i1 >= range.i2 || range.j1 >= range.j2)
+    return {};
+
+  return range;
+}
 
 // ----------------------------------------------------------------------
 /*!
@@ -611,12 +771,12 @@ const double resolution_factor = 1.0 / 4;
  */
 // ----------------------------------------------------------------------
 
-void InsertLatLon(NFmiNearTree<NFmiPoint> &theTree,
-                  const NFmiArea &theArea,
-                  const NFmiPoint &theStartLatLon,
-                  const NFmiPoint &theEndLatLon,
-                  const NFmiPoint &theStartXY,
-                  const NFmiPoint &theEndXY,
+void InsertLatLon(PathTree& theTree,
+                  const NFmiArea& theArea,
+                  const NFmiPoint& theStartLatLon,
+                  const NFmiPoint& theEndLatLon,
+                  const NFmiPoint& theStartXY,
+                  const NFmiPoint& theEndXY,
                   double theResolution,
                   int theDepth)
 {
@@ -631,8 +791,12 @@ void InsertLatLon(NFmiNearTree<NFmiPoint> &theTree,
     {
       if (std::isfinite(theStartXY.X()) && std::isfinite(theStartXY.Y()))
         theTree.Insert(theStartXY);
+      else
+        theTree.SetIncomplete();
       if (std::isfinite(theEndXY.X()) && std::isfinite(theEndXY.Y()))
         theTree.Insert(theEndXY);
+      else
+        theTree.SetIncomplete();
       return;
     }
 
@@ -668,9 +832,9 @@ void InsertLatLon(NFmiNearTree<NFmiPoint> &theTree,
  */
 // ----------------------------------------------------------------------
 
-void Insert(NFmiNearTree<NFmiPoint> &theTree,
-            const NFmiSvgPath &theLatLonPath,
-            const NFmiArea &theArea,
+void Insert(PathTree& theTree,
+            const NFmiSvgPath& theLatLonPath,
+            const NFmiArea& theArea,
             double theResolution)
 {
   try
@@ -681,7 +845,7 @@ void Insert(NFmiNearTree<NFmiPoint> &theTree,
     NFmiPoint firstPoint(theLatLonPath.front().itsX, theLatLonPath.front().itsY);
     NFmiPoint lastPoint = firstPoint;
 
-    auto insert_edge = [&](const NFmiPoint &theStart, const NFmiPoint &theEnd)
+    auto insert_edge = [&](const NFmiPoint& theStart, const NFmiPoint& theEnd)
     {
       InsertLatLon(theTree,
                    theArea,
@@ -693,7 +857,7 @@ void Insert(NFmiNearTree<NFmiPoint> &theTree,
                    0);
     };
 
-    for (const auto &it : theLatLonPath)
+    for (const auto& it : theLatLonPath)
     {
       switch (it.itsType)
       {
@@ -764,7 +928,7 @@ NFmiIndexMask MaskInside(const NFmiGrid& theGrid, const NFmiSvgPath& thePath)
 
     // Fast lookup tree for distance calculations
 
-    NFmiNearTree<NFmiPoint> tree;
+    PathTree tree;
     Insert(tree, thePath, *theGrid.Area(), FmiMin(dx, dy) * resolution_factor);
 
     // Optimization
@@ -779,12 +943,17 @@ NFmiIndexMask MaskInside(const NFmiGrid& theGrid, const NFmiSvgPath& thePath)
     const unsigned long nx = theGrid.XNumber();
     const unsigned long ny = theGrid.YNumber();
 
-    for (unsigned long j = 0; j < ny; j++)
+    // Scan only the part of the grid the path can affect
+    const GridRange range = FindRange(theGrid, tree, 0);
+
+    for (unsigned long j = range.j1; j < range.j2; j++)
     {
-      for (unsigned long i = 0; i < nx; i++)
+      // The previous evaluated point is not adjacent at the start of a row
+      lastPointOn = false;
+
+      for (unsigned long i = range.i1; i < range.i2; i++)
       {
         const unsigned long idx = j * nx + i;
-        const NFmiPoint p = theGrid.LatLon(idx);
 
         const NFmiPoint xy = theGrid.GridToWorldXY(i, j);
 
@@ -808,7 +977,7 @@ NFmiIndexMask MaskInside(const NFmiGrid& theGrid, const NFmiSvgPath& thePath)
 
           lastPointOn = true;
           lastPoint = xy;
-          lastInside = NFmiSvgTools::IsInside(thePath, p);
+          lastInside = NFmiSvgTools::IsInside(thePath, theGrid.LatLon(idx));
           lastDistance = xy.Distance(nearest);
 
           if (lastInside)
@@ -871,7 +1040,7 @@ NFmiIndexMask MaskOutside(const NFmiGrid& theGrid, const NFmiSvgPath& thePath)
 
     // Fast lookup tree for distance calculations
 
-    NFmiNearTree<NFmiPoint> tree;
+    PathTree tree;
     Insert(tree, thePath, *theGrid.Area(), FmiMin(dx, dy) * resolution_factor);
 
     // Optimization
@@ -1012,7 +1181,7 @@ NFmiIndexMask MaskExpand(const NFmiGrid& theGrid, const NFmiSvgPath& thePath, do
 
     // Fast lookup tree for distance calculations
 
-    NFmiNearTree<NFmiPoint> tree;
+    PathTree tree;
     Insert(tree, thePath, *theGrid.Area(), FmiMin(dx, dy) * resolution_factor);
 
     // Optimization
@@ -1027,13 +1196,18 @@ NFmiIndexMask MaskExpand(const NFmiGrid& theGrid, const NFmiSvgPath& thePath, do
     const unsigned long nx = theGrid.XNumber();
     const unsigned long ny = theGrid.YNumber();
 
-    for (unsigned long j = 0; j < ny; j++)
+    // Scan only the part of the grid the path can affect
+    const GridRange range = FindRange(theGrid, tree, theDistance * 1000);
+
+    for (unsigned long j = range.j1; j < range.j2; j++)
     {
-      for (unsigned long i = 0; i < nx; i++)
+      // The previous evaluated point is not adjacent at the start of a row
+      lastPointOn = false;
+
+      for (unsigned long i = range.i1; i < range.i2; i++)
       {
         const unsigned long idx = j * nx + i;
 
-        const NFmiPoint p = theGrid.LatLon(idx);
         const NFmiPoint xy = theGrid.GridToWorldXY(i, j);
 
         bool recalculate = true;
@@ -1049,7 +1223,7 @@ NFmiIndexMask MaskExpand(const NFmiGrid& theGrid, const NFmiSvgPath& thePath, do
 
           lastPointOn = true;
           lastPoint = xy;
-          lastInside = NFmiSvgTools::IsInside(thePath, p);
+          lastInside = NFmiSvgTools::IsInside(thePath, theGrid.LatLon(idx));
           lastDistance = xy.Distance(nearest);
 
           if (lastInside || lastDistance <= theDistance * 1000)
@@ -1101,7 +1275,7 @@ NFmiIndexMask MaskShrink(const NFmiGrid& theGrid, const NFmiSvgPath& thePath, do
 
     // Fast lookup tree for distance calculations
 
-    NFmiNearTree<NFmiPoint> tree;
+    PathTree tree;
     Insert(tree, thePath, *theGrid.Area(), FmiMin(dx, dy) * resolution_factor);
 
     // Non-optimal solution loops through the entire grid
@@ -1109,12 +1283,15 @@ NFmiIndexMask MaskShrink(const NFmiGrid& theGrid, const NFmiSvgPath& thePath, do
     const unsigned long nx = theGrid.XNumber();
     const unsigned long ny = theGrid.YNumber();
 
+    // Scan only the part of the grid the path can affect
+    const GridRange range = FindRange(theGrid, tree, 0);
+
     NFmiPoint nearestPoint;
     NFmiPoint p;
     NFmiPoint xy;
-    for (unsigned long j = 0; j < ny; j++)
+    for (unsigned long j = range.j1; j < range.j2; j++)
     {
-      for (unsigned long i = 0; i < nx; i++)
+      for (unsigned long i = range.i1; i < range.i2; i++)
       {
         const unsigned long idx = j * nx + i;
         p = theGrid.LatLon(idx);
@@ -1165,7 +1342,7 @@ NFmiIndexMask MaskDistance(const NFmiGrid& theGrid, const NFmiSvgPath& thePath, 
 
     // Fast lookup tree for distance calculations
 
-    NFmiNearTree<NFmiPoint> tree;
+    PathTree tree;
     Insert(tree, thePath, *theGrid.Area(), FmiMin(dx, dy) * resolution_factor);
 
     // Non-optimal solution loops through the entire grid
@@ -1173,11 +1350,14 @@ NFmiIndexMask MaskDistance(const NFmiGrid& theGrid, const NFmiSvgPath& thePath, 
     const unsigned long nx = theGrid.XNumber();
     const unsigned long ny = theGrid.YNumber();
 
+    // Scan only the part of the grid the path can affect
+    const GridRange range = FindRange(theGrid, tree, theDistance * 1000);
+
     NFmiPoint nearestPoint;
     NFmiPoint xy;
-    for (unsigned long j = 0; j < ny; j++)
+    for (unsigned long j = range.j1; j < range.j2; j++)
     {
-      for (unsigned long i = 0; i < nx; i++)
+      for (unsigned long i = range.i1; i < range.i2; i++)
       {
         const unsigned long idx = j * nx + i;
         xy = theGrid.GridToWorldXY(i, j);
@@ -1220,10 +1400,15 @@ NFmiIndexMask MaskDistance(const NFmiGrid& theGrid, const NFmiPoint& thePoint, d
     const unsigned long nx = theGrid.XNumber();
     const unsigned long ny = theGrid.YNumber();
 
+    // Scan only the part of the grid within the distance
+    PathTree tree;
+    tree.Insert(p);
+    const GridRange range = FindRange(theGrid, tree, theDistance * 1000);
+
     NFmiPoint xy;
-    for (unsigned long j = 0; j < ny; j++)
+    for (unsigned long j = range.j1; j < range.j2; j++)
     {
-      for (unsigned long i = 0; i < nx; i++)
+      for (unsigned long i = range.i1; i < range.i2; i++)
       {
         const unsigned long idx = j * nx + i;
         xy = theGrid.GridToWorldXY(i, j);
@@ -1272,7 +1457,7 @@ std::vector<NFmiIndexMask> MaskExpand(const NFmiGrid& theGrid,
 
     // Fast lookup tree for distance calculations
 
-    NFmiNearTree<NFmiPoint> tree;
+    PathTree tree;
     Insert(tree, thePath, *theGrid.Area(), FmiMin(dx, dy) * resolution_factor);
 
     // Non-optimal solution loops through the entire grid
