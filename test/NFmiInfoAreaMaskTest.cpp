@@ -161,6 +161,86 @@ void vertical_find_height_missing()
 
 // ----------------------------------------------------------------------
 
+// Surface data on a latlon grid starting from 20E 60N with the given spacing in degrees.
+// The temperature is 10 * row number, which is linear in the y-direction.
+
+std::unique_ptr<NFmiQueryData> rowdata(int nx, int ny, double dlon, double dlat)
+{
+  NFmiParamBag pbag;
+  pbag.Add(NFmiDataIdent(NFmiParam(kFmiTemperature,
+                                   "test",
+                                   kFloatMissing,
+                                   kFloatMissing,
+                                   kFloatMissing,
+                                   kFloatMissing,
+                                   "%.1f",
+                                   kLinearly)));
+  NFmiParamDescriptor pdesc(pbag);
+  NFmiMetTime t1 = TestQueryData::FirstTime();
+  NFmiMetTime t2 = TestQueryData::Time(60);
+  NFmiTimeDescriptor tdesc(t1, NFmiTimeBag(t1, t2, 60));
+  NFmiLatLonArea area(NFmiPoint(20, 60), NFmiPoint(20 + dlon * (nx - 1), 60 + dlat * (ny - 1)));
+  NFmiGrid grid(&area, nx, ny);
+  NFmiHPlaceDescriptor hdesc(grid);
+  NFmiVPlaceDescriptor vdesc;
+  NFmiQueryInfo qinfo(pdesc, tdesc, hdesc, vdesc);
+  std::unique_ptr<NFmiQueryData> data(NFmiQueryDataUtil::CreateEmptyData(qinfo));
+
+  NFmiFastQueryInfo info(data.get());
+  info.First();
+  for (info.ResetTime(); info.NextTime();)
+    for (info.ResetLocation(); info.NextLocation();)
+      info.FloatValue(10.F * (info.LocationIndex() / nx));
+  return data;
+}
+
+// The y-gradient of the temperature at the given point
+
+double grady(NFmiQueryData& theData, const NFmiPoint& theLatLon, bool thePeekAlongTudes)
+{
+  std::shared_ptr<NFmiFastQueryInfo> info(new NFmiFastQueryInfo(&theData));
+  info->First();
+  info->Param(kFmiTemperature);
+
+  NFmiInfoAreaMaskGrad mask(NFmiCalculationCondition(),
+                            NFmiAreaMask::kInfo,
+                            NFmiInfoData::kViewable,
+                            info,
+                            thePeekAlongTudes,
+                            NFmiAreaMask::DirectionY,
+                            kFmiTemperature,
+                            NFmiAreaMask::kNoValue);
+  mask.Initialize();
+  NFmiMetTime time = TestQueryData::FirstTime();
+  mask.Time(time);
+  NFmiCalculationParams params(theLatLon, 0, time, 0);
+  return mask.Value(params, false);
+}
+
+// ----------------------------------------------------------------------
+
+void gradient_y_near_edges()
+{
+  // 5x5 grid with one degree spacing, 10 degrees per row
+  auto data = rowdata(5, 5, 1, 1);
+  const double rowheight = NFmiFastQueryInfo(data.get()).Grid()->Area()->WorldXYHeight() / 4;
+  const double expected = 10 / rowheight;
+
+  // In the middle, on the edge rows and less than half a row from the edge rows
+  for (double lat : {62.0, 61.3, 60.0, 64.0, 60.75, 60.25, 63.25, 63.75})
+    for (double lon : {22.0, 20.0, 24.0, 20.25})
+    {
+      double value = grady(*data, NFmiPoint(lon, lat), false);
+      if (value == kFloatMissing || std::abs(value / expected - 1) > 1e-3)
+        TEST_FAILED("The y-gradient at " + std::to_string(lon) + "," + std::to_string(lat) +
+                    " should be " + std::to_string(expected) + ", not " + str(value));
+    }
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+
 class tests : public tframe::tests
 {
   const char* error_message_prefix() const override { return "\n\t"; }
@@ -169,6 +249,7 @@ class tests : public tframe::tests
     TEST(vertical_find_height);
     TEST(vertical_find_height_between);
     TEST(vertical_find_height_missing);
+    TEST(gradient_y_near_edges);
   }
 };
 

@@ -1963,7 +1963,10 @@ float NFmiInfoAreaMaskMetFuncBase::CalcMetFuncComponent(
       // ja lasketaan sen mukaan
       NFmiLocationCache approximatedLocation = theLocationCachePoint;
       approximatedLocation.SetToNearestGridPoint(fDoX, !fDoX, itsGridSizeX, itsGridSizeY);
-      if (approximatedLocation.itsGridPoint.X() == 0)
+      // the rounded component in the direction of the calculation: X or Y
+      const double component =
+          fDoX ? approximatedLocation.itsGridPoint.X() : approximatedLocation.itsGridPoint.Y();
+      if (component == 0)
         metFuncComponent = CalcLowerEdgeMetFunc(approximatedLocation, fDoX);
       else
         metFuncComponent = CalcMiddleAreaMetFunc(approximatedLocation, fDoX);
@@ -1975,7 +1978,9 @@ float NFmiInfoAreaMaskMetFuncBase::CalcMetFuncComponent(
       // ja lasketaan sen mukaan.
       NFmiLocationCache approximatedLocation = theLocationCachePoint;
       approximatedLocation.SetToNearestGridPoint(fDoX, !fDoX, itsGridSizeX, itsGridSizeY);
-      if (approximatedLocation.itsGridPoint.X() == theGridSizeComponent - 1)
+      const double component =
+          fDoX ? approximatedLocation.itsGridPoint.X() : approximatedLocation.itsGridPoint.Y();
+      if (component == theGridSizeComponent - 1)
         metFuncComponent = CalcUpperEdgeMetFunc(approximatedLocation, fDoX);
       else
         metFuncComponent = CalcMiddleAreaMetFunc(approximatedLocation, fDoX);
