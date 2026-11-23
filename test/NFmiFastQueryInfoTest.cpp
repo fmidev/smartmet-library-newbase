@@ -1009,6 +1009,46 @@ void activateparam()
   TEST_PASSED();
 }
 
+// GetLevelToVec and its relatives must fail when the request is outside the data
+
+void getleveltovec()
+{
+  auto data = TestQueryData::Create({kFmiTemperature}, 3, 3, 2);
+  NFmiFastQueryInfo info(data.get());
+  info.First();
+  fillcolumnsandrows(info);
+  info.First();
+
+  std::vector<float> values;
+  if (!info.GetLevelToVec(values))
+    TEST_FAILED("GetLevelToVec failed for valid indexes");
+  if (values.size() != 9 || values[0] != 0 || values[5] != 23 || values[8] != 26)
+    TEST_FAILED("GetLevelToVec returned wrong values");
+
+  if (!info.GetLevelToVecPartial(1, 1, 2, 2, values))
+    TEST_FAILED("GetLevelToVecPartial failed for a valid subgrid");
+  if (values.size() != 4 || values[0] != 13 || values[1] != 23 || values[2] != 16 ||
+      values[3] != 26)
+    TEST_FAILED("GetLevelToVecPartial returned wrong values");
+
+  // The last row is 2, row 3 is outside the data
+  if (info.GetLevelToVecPartial(0, 2, 2, 3, values))
+    TEST_FAILED("GetLevelToVecPartial should fail when the last row is outside the grid");
+
+  // An invalid time index makes the start index invalid
+  info.ResetTime();
+  if (info.GetLevelToVec(values))
+    TEST_FAILED("GetLevelToVec should fail when the time index is invalid");
+  if (info.GetLevelToVecPartial(0, 0, 1, 1, values))
+    TEST_FAILED("GetLevelToVecPartial should fail when the time index is invalid");
+  if (info.GetCube(values))
+    TEST_FAILED("GetCube should fail when the time index is invalid");
+  if (info.SetLevelFromVec(std::vector<float>(9, 1.0F)))
+    TEST_FAILED("SetLevelFromVec should fail when the time index is invalid");
+
+  TEST_PASSED();
+}
+
 // ----------------------------------------------------------------------
 /*!
  * The actual test suite
@@ -1056,6 +1096,7 @@ class tests : public tframe::tests
     TEST(infoversion);
     TEST(flightroutevalues);
     TEST(activateparam);
+    TEST(getleveltovec);
   }
 };
 

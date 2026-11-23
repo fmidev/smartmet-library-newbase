@@ -504,7 +504,8 @@ bool NFmiRawData::Pimple::GetValues(size_t startIndex,
 {
   try
   {
-    if (startIndex + step * (count - 1) >= itsSize)
+    // An invalid index is size_t(-1), which would wrap in the sum
+    if (startIndex >= itsSize || count == 0 || startIndex + step * (count - 1) >= itsSize)
       return false;
 
     values.resize(count);
@@ -543,7 +544,9 @@ bool NFmiRawData::Pimple::SetValues(size_t startIndex,
                                     size_t count,
                                     const std::vector<float> &values)
 {
-  if (startIndex + step * (count - 1) >= itsSize) return false;
+  // An invalid index is size_t(-1), which would wrap in the sum
+  if (startIndex >= itsSize || count == 0 || startIndex + step * (count - 1) >= itsSize)
+    return false;
 
   float *ptr = nullptr;
 
@@ -569,7 +572,11 @@ bool NFmiRawData::Pimple::GetValuesPartial(size_t startIndex,
 {
   try
   {
-    if (startIndex + rowStep * (rowCount - 1) + columnStep * (columnCount - 1) >= itsSize)
+    // Each row advances by all its columns and the row step
+    if (startIndex >= itsSize || rowCount == 0 || columnCount == 0 ||
+        startIndex + (columnCount * columnStep + rowStep) * (rowCount - 1) +
+                columnStep * (columnCount - 1) >=
+            itsSize)
       return false;
 
     values.resize(rowCount * columnCount);

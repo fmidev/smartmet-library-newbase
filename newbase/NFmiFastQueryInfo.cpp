@@ -2977,6 +2977,9 @@ bool NFmiFastQueryInfo::GetLevelToVecPartial(
     size_t columnStep = SizeTimes() * SizeLevels();
 
     FirstLocation();
+    // An invalid index must not be made to look valid by adding to it
+    if (Index() == static_cast<size_t>(-1))
+      return false;
     size_t startIndex = Index() + (x1 + y1 * itsGridXNumber) * columnStep;
 
     size_t rowCount = y2 - y1 + 1;
