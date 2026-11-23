@@ -4860,8 +4860,8 @@ float NFmiQueryInfo::CachedLinearTimeInterpolatedValue(float theValue1,
     TimeIndex(oldTimeIndex);
     Param(kFmiWindDirection);  // palautetaan tuulensuunta takaisin parametriksi
     NFmiInterpolation::WindInterpolator windInterpolator;
-    windInterpolator.operator()(ws1, theValue1, offset);
-    windInterpolator.operator()(ws2, theValue2, (1 - offset));
+    windInterpolator.operator()(ws1, theValue1, (1 - offset));
+    windInterpolator.operator()(ws2, theValue2, offset);
     return static_cast<float>(windInterpolator.Direction());  // meitä kiinnostaa vain tuulen
     // suunta (tämä pitää tehdä
     // jotenkin fiksummin)

@@ -1062,6 +1062,50 @@ void getleveltovec()
   TEST_PASSED();
 }
 
+// Cached time interpolation of wind direction must agree with the non-cached one
+
+void cachedwinddirection()
+{
+  using NFmiStringTools::Convert;
+
+  auto data = TestQueryData::Create({kFmiWindSpeedMS, kFmiWindDirection}, 2, 2, 2);
+  NFmiFastQueryInfo info(data.get());
+
+  for (info.ResetLocation(); info.NextLocation();)
+  {
+    info.Param(kFmiWindSpeedMS);
+    info.TimeIndex(0);
+    info.FloatValue(5);
+    info.TimeIndex(1);
+    info.FloatValue(5);
+    info.Param(kFmiWindDirection);
+    info.TimeIndex(0);
+    info.FloatValue(0);
+    info.TimeIndex(1);
+    info.FloatValue(90);
+  }
+
+  // A quarter of the way from direction 0 to direction 90 with equal speeds
+  const float expected = 18.435F;
+
+  NFmiMetTime t = TestQueryData::Time(15);
+  info.First();
+  info.Param(kFmiWindDirection);
+
+  float value = info.InterpolatedValue(t);
+  if (std::abs(value - expected) > 0.01)
+    TEST_FAILED("InterpolatedValue should be 18.435, not " + Convert(value));
+
+  info.First();
+  info.Param(kFmiWindDirection);
+  NFmiTimeCache cache = info.CalcTimeCache(t);
+  value = info.CachedInterpolation(cache);
+  if (std::abs(value - expected) > 0.01)
+    TEST_FAILED("CachedInterpolation should be 18.435, not " + Convert(value));
+
+  TEST_PASSED();
+}
+
 // ----------------------------------------------------------------------
 /*!
  * The actual test suite
@@ -1110,6 +1154,7 @@ class tests : public tframe::tests
     TEST(flightroutevalues);
     TEST(activateparam);
     TEST(getleveltovec);
+    TEST(cachedwinddirection);
   }
 };
 
