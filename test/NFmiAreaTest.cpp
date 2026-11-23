@@ -16,6 +16,8 @@
 #include "NFmiHPlaceDescriptor.h"
 #include "NFmiLambertConformalConicArea.h"
 #include "NFmiWebMercatorArea.h"
+#include <gis/CoordinateMatrix.h>
+#include <gis/SpatialReference.h>
 #include <regression/tframe.h>
 #include <cmath>
 #include <iostream>
@@ -276,6 +278,83 @@ void rotlatlon_pacific()
 
 // ----------------------------------------------------------------------
 /*!
+ * \brief An area created from a world coordinate bounding box must not be upside down
+ */
+// ----------------------------------------------------------------------
+
+void createfrombbox()
+{
+  using NFmiStringTools::Convert;
+
+  auto str = [](const NFmiPoint &p) { return Convert(p.X()) + "," + Convert(p.Y()); };
+
+  // Equidistant cylindrical: x = R*lon, y = R*lat
+  {
+    Fmi::SpatialReference crs("+proj=eqc +R=6371220 +units=m +no_defs");
+    std::unique_ptr<NFmiArea> area(
+        NFmiArea::CreateFromBBox(crs,
+                                 NFmiPoint(kRearth * 20 * degree, kRearth * 60 * degree),
+                                 NFmiPoint(kRearth * 30 * degree, kRearth * 70 * degree)));
+    if (area->BottomLeftLatLon().Distance(NFmiPoint(20, 60)) > 1)
+      TEST_FAILED("eqc: bottom left corner should be 20,60, not " + str(area->BottomLeftLatLon()));
+    if (area->TopRightLatLon().Distance(NFmiPoint(30, 70)) > 1)
+      TEST_FAILED("eqc: top right corner should be 30,70, not " + str(area->TopRightLatLon()));
+    if (area->ToLatLon(area->BottomLeft()).Distance(NFmiPoint(20, 60)) > 1)
+      TEST_FAILED("eqc: the bottom left XY corner should be 20,60, not " +
+                  str(area->ToLatLon(area->BottomLeft())));
+    if (area->WorldXYHeight() <= 0)
+      TEST_FAILED("eqc: the height of the area should be positive");
+
+    // The first row of a grid is the first row of the coordinate matrix
+    NFmiGrid grid(area.get(), 3, 3);
+    auto coords = area->CoordinateMatrix(3, 3, false);
+    NFmiPoint xy = grid.GridToWorldXY(NFmiPoint(0, 0));
+    if (std::abs(xy.X() - coords.x(0, 0)) > 1 || std::abs(xy.Y() - coords.y(0, 0)) > 1)
+      TEST_FAILED("eqc: grid point 0,0 is at " + str(xy) + " but the coordinate matrix has " +
+                  Convert(coords.x(0, 0)) + "," + Convert(coords.y(0, 0)));
+  }
+
+  // Rotated latlon: the world coordinates are R * the rotated coordinates
+  {
+    const NFmiPoint pole(0, -30);
+    Fmi::SpatialReference crs(
+        "+proj=ob_tran +o_proj=eqc +o_lon_p=0 +o_lat_p=30 +lon_0=0 +R=6371220 +units=m +no_defs");
+    std::unique_ptr<NFmiArea> area(
+        NFmiArea::CreateFromBBox(crs,
+                                 NFmiPoint(kRearth * -5 * degree, kRearth * -4 * degree),
+                                 NFmiPoint(kRearth * 6 * degree, kRearth * 7 * degree)));
+    NFmiPoint bl = rotate(area->BottomLeftLatLon(), pole);
+    NFmiPoint tr = rotate(area->TopRightLatLon(), pole);
+    if (std::abs(bl.X() + 5) > 1e-4 || std::abs(bl.Y() + 4) > 1e-4)
+      TEST_FAILED("rotated latlon: bottom left corner should be -5,-4 in rotated coordinates, not " +
+                  str(bl));
+    if (std::abs(tr.X() - 6) > 1e-4 || std::abs(tr.Y() - 7) > 1e-4)
+      TEST_FAILED("rotated latlon: top right corner should be 6,7 in rotated coordinates, not " +
+                  str(tr));
+    bl = rotate(area->ToLatLon(area->BottomLeft()), pole);
+    if (std::abs(bl.X() + 5) > 1e-4 || std::abs(bl.Y() + 4) > 1e-4)
+      TEST_FAILED("rotated latlon: the bottom left XY corner should be -5,-4 in rotated "
+                  "coordinates, not " +
+                  str(bl));
+  }
+
+  // Geographic coordinates
+  {
+    std::unique_ptr<NFmiArea> area(NFmiArea::CreateFromBBox(
+        Fmi::SpatialReference("EPSG:4326"), NFmiPoint(20, 60), NFmiPoint(30, 70)));
+    if (area->BottomLeftLatLon().Distance(NFmiPoint(20, 60)) > 1)
+      TEST_FAILED("EPSG:4326: bottom left corner should be 20,60, not " +
+                  str(area->BottomLeftLatLon()));
+    if (area->WorldXYHeight() <= 0)
+      TEST_FAILED("EPSG:4326: the height of the area should be positive, not " +
+                  Convert(area->WorldXYHeight()));
+  }
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+/*!
  * The actual test suite
  */
 // ----------------------------------------------------------------------
@@ -290,6 +369,7 @@ class tests : public tframe::tests
     TEST(equidist_distance);
     TEST(hashvalues);
     TEST(rotlatlon_pacific);
+    TEST(createfrombbox);
   }
 };
 

@@ -687,8 +687,10 @@ NFmiArea* NFmiArea::CreateNewAreaByWorldRect(const NFmiRect& theWorldRect, bool 
 {
   try
   {
-    NFmiPoint newBottomLeftXY = theWorldRect.BottomLeft();
-    NFmiPoint newTopRightXY = theWorldRect.TopRight();
+    // In world coordinates Y grows to the north, and the top of a NFmiRect is its smallest Y:
+    // the south west corner is the top left corner of the rectangle
+    NFmiPoint newBottomLeftXY = theWorldRect.TopLeft();
+    NFmiPoint newTopRightXY = theWorldRect.BottomRight();
 
     NFmiPoint newBottomLeftLatLon = WorldXYToLatLon(newBottomLeftXY);
     NFmiPoint newTopRightLatLon = WorldXYToLatLon(newTopRightXY);
