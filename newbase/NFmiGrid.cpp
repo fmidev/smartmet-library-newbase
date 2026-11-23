@@ -331,9 +331,10 @@ NFmiPoint NFmiGrid::XYToGrid(double x, double y) const
     // y: swap, scale, convert and add the base
 
     //  double x_ = x / itsArea->Width() * (itsXNumber - 1) + Base();
-    double x_ = x / itsArea->Width() * (itsXNumber - 1);
+    // The inverse of GridToXY: the XY rectangle of the area does not have to start from 0,0
+    double x_ = (x - itsArea->Left()) / itsArea->Width() * (itsXNumber - 1);
     //  double y_ = (itsArea->Height() - y) / itsArea->Height() * (itsYNumber - 1) + Base();
-    double y_ = (itsArea->Height() - y) / itsArea->Height() * (itsYNumber - 1);
+    double y_ = (itsArea->Bottom() - y) / itsArea->Height() * (itsYNumber - 1);
 
     return NFmiPoint(x_, y_);
   }

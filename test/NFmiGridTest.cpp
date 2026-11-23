@@ -14,6 +14,7 @@
 #include "NFmiFileSystem.h"
 #include <cstdio>
 #include <vector>
+#include "NFmiStringTools.h"
 #include <regression/tframe.h>
 #include <cmath>
 #include <iostream>
@@ -45,6 +46,57 @@ void gridtolatlon()
     if (latlon.Distance(expected) > 1000)
       TEST_FAILED("Failed to get correct top right corner coordinate");
   }
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+/*!
+ * \brief Grid coordinates when the XY rectangle of the area does not start from the origin
+ */
+// ----------------------------------------------------------------------
+
+void xytogrid()
+{
+  using NFmiStringTools::Convert;
+
+  // An 11x11 grid with a one degree spacing, the XY rectangle is 100,100 - 200,200
+  NFmiLatLonArea area(NFmiPoint(20, 60), NFmiPoint(30, 70), NFmiPoint(100, 100), NFmiPoint(200, 200));
+  NFmiGrid grid(&area, 11, 11);
+
+  // XY 100,200 is the bottom left corner, and one grid step is 10 units
+  NFmiPoint p = grid.XYToGrid(100, 200);
+  if (p.Distance(NFmiPoint(0, 0)) > 1e-9)
+    TEST_FAILED("XYToGrid(100,200) should be 0,0, not " + Convert(p.X()) + "," + Convert(p.Y()));
+  p = grid.XYToGrid(130, 160);
+  if (p.Distance(NFmiPoint(3, 4)) > 1e-9)
+    TEST_FAILED("XYToGrid(130,160) should be 3,4, not " + Convert(p.X()) + "," + Convert(p.Y()));
+  p = grid.XYToGrid(grid.GridToXY(NFmiPoint(3, 4)));
+  if (p.Distance(NFmiPoint(3, 4)) > 1e-9)
+    TEST_FAILED("XYToGrid(GridToXY(3,4)) should be 3,4, not " + Convert(p.X()) + "," +
+                Convert(p.Y()));
+
+  // The spacing is one degree
+  p = grid.LatLonToGrid(NFmiPoint(20, 60));
+  if (p.Distance(NFmiPoint(0, 0)) > 1e-6)
+    TEST_FAILED("LatLonToGrid(20,60) should be 0,0, not " + Convert(p.X()) + "," +
+                Convert(p.Y()));
+  p = grid.LatLonToGrid(NFmiPoint(23, 61));
+  if (p.Distance(NFmiPoint(3, 1)) > 1e-6)
+    TEST_FAILED("LatLonToGrid(23,61) should be 3,1, not " + Convert(p.X()) + "," +
+                Convert(p.Y()));
+  p = grid.LatLonToGrid(NFmiPoint(30, 70));
+  if (p.Distance(NFmiPoint(10, 10)) > 1e-6)
+    TEST_FAILED("LatLonToGrid(30,70) should be 10,10, not " + Convert(p.X()) + "," +
+                Convert(p.Y()));
+
+  // The same with the default XY rectangle
+  NFmiLatLonArea area2(NFmiPoint(20, 60), NFmiPoint(30, 70));
+  NFmiGrid grid2(&area2, 11, 11);
+  p = grid2.LatLonToGrid(NFmiPoint(23, 61));
+  if (p.Distance(NFmiPoint(3, 1)) > 1e-6)
+    TEST_FAILED("LatLonToGrid(23,61) should be 3,1 with the default XY rectangle, not " +
+                Convert(p.X()) + "," + Convert(p.Y()));
 
   TEST_PASSED();
 }
@@ -120,6 +172,7 @@ class tests : public tframe::tests
     TEST(gridtolatlon);
     TEST(datapooltextdata);
     TEST(gridtextdata);
+    TEST(xytogrid);
   }
 };
 
