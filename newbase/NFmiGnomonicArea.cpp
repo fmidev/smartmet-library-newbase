@@ -549,7 +549,7 @@ const std::string NFmiGnomonicArea::AreaStr() const
   try
   {
     std::ostringstream out;
-    out << "stereographic," << CentralLongitude() << ',' << CentralLatitude() << ','
+    out << "gnomonic," << CentralLongitude() << ',' << CentralLatitude() << ','
         << itsTrueLatitude.Value() << ':' << BottomLeftLatLon().X() << ',' << BottomLeftLatLon().Y()
         << ',' << TopRightLatLon().X() << ',' << TopRightLatLon().Y();
     return out.str();

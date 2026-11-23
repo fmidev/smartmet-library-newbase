@@ -675,8 +675,8 @@ const std::string NFmiOrthographicArea::AreaStr() const
   try
   {
     std::ostringstream out;
-    out << "orthographic," << itsCurrentLatlonPoint.X() << ',' << itsCurrentLatlonPoint.Y() << ','
-        << itsGlobeRadius << ',' << itsAzimuthAngle << ':' << BottomLeftLatLon().X() << ','
+    // The form accepted by NFmiAreaFactory: orthographic,azimuth:corners
+    out << "orthographic," << itsAzimuthAngle << ':' << BottomLeftLatLon().X() << ','
         << BottomLeftLatLon().Y() << ',' << TopRightLatLon().X() << ',' << TopRightLatLon().Y();
     return out.str();
   }

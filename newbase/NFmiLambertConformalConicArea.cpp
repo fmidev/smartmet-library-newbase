@@ -350,7 +350,7 @@ const std::string NFmiLambertConformalConicArea::AreaStr() const
   {
     std::ostringstream out;
     out << "lcc," << itsCentralLongitude << ',' << itsCentralLatitude << ',' << itsTrueLatitude1;
-    if (itsTrueLatitude2 != itsTrueLatitude2 || itsRadius != kRearth)
+    if (itsTrueLatitude2 != itsTrueLatitude1 || itsRadius != kRearth)
       out << ',' << itsTrueLatitude2 << ',' << itsRadius;
     out << ':' << BottomLeftLatLon().X() << ',' << BottomLeftLatLon().Y() << ','
         << TopRightLatLon().X() << ',' << TopRightLatLon().Y();

@@ -20,6 +20,7 @@
 #include "NFmiTransverseMercatorArea.h"
 #include "NFmiYKJArea.h"
 #include <macgyver/Exception.h>
+#include "NFmiLambertConformalConicArea.h"
 #include <regression/tframe.h>
 #include <cmath>
 #include <initializer_list>
@@ -681,6 +682,70 @@ void test_invalid_input_proj()
 
 // ----------------------------------------------------------------------
 /*!
+ * \brief Test that NFmiAreaFactory::Create(AreaStr()) recreates the area
+ */
+// ----------------------------------------------------------------------
+
+void areastr_roundtrip()
+{
+  const NFmiPoint bl(5, 50);
+  const NFmiPoint tr(40, 70);
+
+  // Two different standard parallels
+  {
+    NFmiLambertConformalConicArea expected(bl, tr, 15, 63, 30, 60);
+    const std::string def = expected.AreaStr();
+    std::shared_ptr<NFmiArea> area(NFmiAreaFactory::Create(def));
+    if (area->ClassId() != kNFmiLambertConformalConicArea)
+      TEST_FAILED("AreaStr " + def + " does not create a NFmiLambertConformalConicArea");
+    if (!(expected == *area))
+      TEST_FAILED("AreaStr " + def + " does not keep the standard parallels 30 and 60");
+    if (area->AreaStr() != def)
+      TEST_FAILED("AreaStr changed in round trip: " + def + " -> " + area->AreaStr());
+  }
+
+  // One standard parallel keeps the short form
+  {
+    NFmiLambertConformalConicArea expected(bl, tr, 15, 63, 63, 63);
+    const std::string def = expected.AreaStr();
+    if (def != "lcc,15,63,63:5,50,40,70")
+      TEST_FAILED("AreaStr of a tangent LCC area should be lcc,15,63,63:5,50,40,70, not " + def);
+  }
+
+  {
+    NFmiGnomonicArea expected(bl, tr, 20, NFmiPoint(0, 0), NFmiPoint(1, 1), 90, 60);
+    const std::string def = expected.AreaStr();
+    std::shared_ptr<NFmiArea> area(NFmiAreaFactory::Create(def));
+    if (area->ClassId() != kNFmiGnomonicArea)
+      TEST_FAILED("AreaStr " + def + " does not create a NFmiGnomonicArea");
+    if (area->AreaStr() != def)
+      TEST_FAILED("AreaStr changed in round trip: " + def + " -> " + area->AreaStr());
+  }
+
+  {
+    NFmiOrthographicArea expected(bl, tr, 10);
+    const std::string def = expected.AreaStr();
+    std::shared_ptr<NFmiArea> area;
+    try
+    {
+      area = NFmiAreaFactory::Create(def);
+    }
+    catch (...)
+    {
+      TEST_FAILED("AreaStr " + def + " of a NFmiOrthographicArea is not accepted by the factory");
+    }
+    if (area->ClassId() != expected.ClassId())
+      TEST_FAILED("AreaStr " + def + " does not create a NFmiOrthographicArea");
+    if (dynamic_cast<const NFmiOrthographicArea &>(*area).AzimuthAngle() != 10)
+      TEST_FAILED("AreaStr " + def + " does not keep the azimuth angle 10");
+    // Note: the corners of an orthographic area do not survive the round trip
+  }
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+/*!
  * The actual test suite
  */
 // ----------------------------------------------------------------------
@@ -713,6 +778,7 @@ class tests : public tframe::tests
     TEST(create_gdal);
     TEST(test_negative_params_proj);
     TEST(test_invalid_input_proj);
+    TEST(areastr_roundtrip);
   }
 };
 
