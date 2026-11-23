@@ -1231,6 +1231,44 @@ void valuesbetweentimes()
   TEST_PASSED();
 }
 
+// GetInterpolatedLevel must not return values left from an earlier call for other data
+
+void getinterpolatedlevel()
+{
+  using NFmiStringTools::Convert;
+
+  auto data1 = TestQueryData::Create({kFmiTemperature}, 3, 3, 2);
+  NFmiFastQueryInfo info1(data1.get());
+  info1.First();
+  for (info1.ResetTime(); info1.NextTime();)
+    for (info1.ResetLocation(); info1.NextLocation();)
+      info1.FloatValue(5);
+  info1.First();
+
+  std::vector<float> values;
+  info1.GetInterpolatedLevel(values, TestQueryData::Time(30));
+  if (values.size() != 9)
+    TEST_FAILED("GetInterpolatedLevel should return 9 values");
+  for (auto value : values)
+    if (value != 5)
+      TEST_FAILED("GetInterpolatedLevel should return 5 between the time steps, not " +
+                  Convert(value));
+
+  // Other data with missing values only, and a time outside the data
+  auto data2 = TestQueryData::Create({kFmiTemperature}, 3, 3, 2);
+  NFmiFastQueryInfo info2(data2.get());
+  info2.First();
+  info2.GetInterpolatedLevel(values, TestQueryData::Time(90));
+  if (values.size() != 9)
+    TEST_FAILED("GetInterpolatedLevel should return 9 values");
+  for (auto value : values)
+    if (value != kFloatMissing)
+      TEST_FAILED("GetInterpolatedLevel should return missing values outside the times, not " +
+                  Convert(value));
+
+  TEST_PASSED();
+}
+
 // ----------------------------------------------------------------------
 /*!
  * The actual test suite
@@ -1282,6 +1320,7 @@ class tests : public tframe::tests
     TEST(cachedwinddirection);
     TEST(eastedge);
     TEST(valuesbetweentimes);
+    TEST(getinterpolatedlevel);
   }
 };
 

@@ -3022,7 +3022,7 @@ bool NFmiFastQueryInfo::GetInterpolatedLevel(std::vector<float> &values, const N
     auto oldTime = TimeIndex();
     values.resize(SizeLocations());
     std::fill(begin(values), end(values), kFloatMissing);
-    static std::vector<float> nextValues(SizeLocations(), kFloatMissing);
+    std::vector<float> nextValues(SizeLocations(), kFloatMissing);
 
     NFmiTimeCache timeCache = CalcTimeCache(time);
 
