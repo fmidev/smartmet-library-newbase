@@ -3440,14 +3440,17 @@ NFmiDataMatrix<float> NFmiFastQueryInfo::Values(const Fmi::CoordinateMatrix &the
     NFmiDataMatrix<float> values(theLatlonMatrix.width(), theLatlonMatrix.height(), kFloatMissing);
 
     bool doNormalInterpolation = (P == kFloatMissing && H == kFloatMissing);
+    // InterpolatedValue takes an int, for which no limit is zero (kLongMissing would become -1,
+    // which rejects all values of time bag data)
+    int maxMinuteRange =
+        (theTimeRangeInMinutes == kLongMissing ? 0 : static_cast<int>(theTimeRangeInMinutes));
     for (std::size_t j = 0; j < theLatlonMatrix.height(); j++)
     {
       for (std::size_t i = 0; i < theLatlonMatrix.width(); i++)
       {
         const NFmiPoint &latlon = theLatlonMatrix(i, j);
         if (doNormalInterpolation)
-          values[i][j] =
-              InterpolatedValue(latlon, theTime, static_cast<int>(theTimeRangeInMinutes));
+          values[i][j] = InterpolatedValue(latlon, theTime, maxMinuteRange);
         else if (H != kFloatMissing)
           values[i][j] =
               HeightValue(H, latlon, theTime, static_cast<unsigned long>(theTimeRangeInMinutes));

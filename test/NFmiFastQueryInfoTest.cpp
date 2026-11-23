@@ -21,6 +21,7 @@
 #include "NFmiStringTools.h"
 #include "NFmiTime.h"
 #include "TestQueryData.h"
+#include <gis/CoordinateMatrix.h>
 #include <regression/tframe.h>
 #include <cstdlib>
 #include <fstream>
@@ -1196,6 +1197,40 @@ void eastedge()
   TEST_PASSED();
 }
 
+// Values() for a coordinate matrix must interpolate in time without a time range limit
+
+void valuesbetweentimes()
+{
+  using NFmiStringTools::Convert;
+
+  Fmi::CoordinateMatrix coords(2, 2, 20.25, 60.25, 20.75, 60.75);
+  NFmiMetTime t = TestQueryData::Time(30);
+
+  for (int pass = 0; pass < 2; pass++)
+  {
+    bool timelist = (pass == 1);
+    auto data = TestQueryData::Create({kFmiTemperature}, 2, 2, 2, {}, kFmiPressureLevel, timelist);
+    NFmiFastQueryInfo info(data.get());
+    info.First();
+    for (info.ResetTime(); info.NextTime();)
+      for (info.ResetLocation(); info.NextLocation();)
+        info.FloatValue(5);
+    info.First();
+
+    auto values = info.Values(coords, t, kFloatMissing, kFloatMissing);
+    if (values.NX() != 2 || values.NY() != 2)
+      TEST_FAILED("Values() should return a 2x2 matrix");
+    for (std::size_t j = 0; j < 2; j++)
+      for (std::size_t i = 0; i < 2; i++)
+        if (values[i][j] != 5)
+          TEST_FAILED(std::string("Values() between time steps should be 5 for ") +
+                      (timelist ? "time list" : "time bag") + " data, not " +
+                      Convert(values[i][j]));
+  }
+
+  TEST_PASSED();
+}
+
 // ----------------------------------------------------------------------
 /*!
  * The actual test suite
@@ -1246,6 +1281,7 @@ class tests : public tframe::tests
     TEST(getleveltovec);
     TEST(cachedwinddirection);
     TEST(eastedge);
+    TEST(valuesbetweentimes);
   }
 };
 
