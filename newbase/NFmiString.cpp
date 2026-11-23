@@ -300,8 +300,12 @@ NFmiString &NFmiString::Add(const unsigned char *aChar)
       fReservedLength = fLength + strlen(reinterpret_cast<const char *>(aChar)) + 1;
       auto *aHelp = new unsigned char[fReservedLength];
       strcpy(reinterpret_cast<char *>(aHelp), reinterpret_cast<char *>(fChar));
+      // Append before deleting the old buffer: aChar may point to it (str += str)
+      strcat(reinterpret_cast<char *>(aHelp), reinterpret_cast<const char *>(aChar));
+      fLength += strlen(reinterpret_cast<const char *>(aChar));
       delete[] fChar;
       fChar = aHelp;
+      return *this;
     }
     strcat(reinterpret_cast<char *>(fChar), reinterpret_cast<const char *>(aChar));
     fLength += strlen(reinterpret_cast<const char *>(aChar));

@@ -20,7 +20,24 @@ namespace NFmiStringTest
 
 void add()
 {
-  TEST_NOT_IMPLEMENTED();
+  NFmiString str("abc");
+  str += NFmiString("def");
+  if (std::string(str.CharPtr()) != "abcdef")
+    TEST_FAILED("abc += def should be abcdef, not " + std::string(str.CharPtr()));
+
+  // Appending a string to itself
+  NFmiString self("abc");
+  self += self;
+  if (std::string(self.CharPtr()) != "abcabc" || self.GetLen() != 6)
+    TEST_FAILED("abc += itself should be abcabc, not " + std::string(self.CharPtr()));
+
+  const std::string text = "A string which is longer than 32 characters";
+  NFmiString longstr(text.c_str());
+  longstr += longstr;
+  if (std::string(longstr.CharPtr()) != text + text)
+    TEST_FAILED("A long string += itself failed, got " + std::string(longstr.CharPtr()));
+
+  TEST_PASSED();
 }
 // ----------------------------------------------------------------------
 
