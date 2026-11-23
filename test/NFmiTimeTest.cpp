@@ -253,6 +253,36 @@ void decodecomparevalue()
  * The actual test suite
  */
 // ----------------------------------------------------------------------
+/*!
+ * \brief A language without name tables (kChinese) must not read past the tables
+ */
+// ----------------------------------------------------------------------
+
+void language_without_names()
+{
+  NFmiTime t(2024, 1, 1, 12, 0);  // a Monday
+
+  std::string weekday = t.Weekday(kEnglish).CharPtr();
+  if (weekday != "Monday")
+    TEST_FAILED("English weekday of 2024-01-01 should be Monday, not " + weekday);
+
+  // English names are used when the language has none
+  weekday = t.Weekday(kChinese).CharPtr();
+  if (weekday != "Monday")
+    TEST_FAILED("Chinese weekday of 2024-01-01 should fall back to Monday, not '" + weekday + "'");
+
+  std::string month = t.MonthName(kChinese).CharPtr();
+  if (month != "January")
+    TEST_FAILED("Chinese month of 2024-01-01 should fall back to January, not '" + month + "'");
+
+  std::string str = t.ToStr("Wwww Nnnn kk", kChinese).CharPtr();
+  if (str != "Monday January at")
+    TEST_FAILED("Chinese ToStr should give 'Monday January at', not '" + str + "'");
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
 
 class tests : public tframe::tests
 {
@@ -262,6 +292,7 @@ class tests : public tframe::tests
     TEST(daysinyear)
     TEST(getcomparevalue);
     TEST(decodecomparevalue);
+    TEST(language_without_names);
   }
 };
 

@@ -31,6 +31,19 @@ namespace
 {
 int monthLength[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
 
+//! The number of languages in the name tables below
+const int numberOfLanguages = 8;
+
+//! Index of the language in the name tables. English is used for a language without names
+//! (kChinese), which would otherwise index past the tables.
+
+int LanguageIndex(FmiLanguage theLanguage)
+{
+  if (theLanguage >= kFinnish && theLanguage <= numberOfLanguages)
+    return theLanguage - 1;
+  return kEnglish - 1;
+}
+
 //! languages in order: Finnish, Swedish, English, Spanish, Germany, French, Saame, Latvian
 
 const char *weekdays[] = {
@@ -407,6 +420,10 @@ void NFmiTime::Init(const FmiLanguage theLanguage)
 {
   try
   {
+    // There are no name tables to change for a language without names
+    if (theLanguage < kFinnish || theLanguage > numberOfLanguages)
+      return;
+
     // Check if localized strings are defined
     std::string baseWords = "MetEditor::Dictionary::";
 
@@ -414,99 +431,99 @@ void NFmiTime::Init(const FmiLanguage theLanguage)
     if (NFmiSettings::IsSet(baseWords + DICT_WEEKDAY_MONDAY))
     {
       weekdayStrings[0] = GetDictionaryString(DICT_WEEKDAY_MONDAY);
-      weekdays[(theLanguage - 1) * 7 + 0] = weekdayStrings[0].c_str();
+      weekdays[LanguageIndex(theLanguage) * 7 + 0] = weekdayStrings[0].c_str();
     }
     if (NFmiSettings::IsSet(baseWords + DICT_WEEKDAY_TUESDAY))
     {
       weekdayStrings[1] = GetDictionaryString(DICT_WEEKDAY_TUESDAY);
-      weekdays[(theLanguage - 1) * 7 + 1] = weekdayStrings[1].c_str();
+      weekdays[LanguageIndex(theLanguage) * 7 + 1] = weekdayStrings[1].c_str();
     }
     if (NFmiSettings::IsSet(baseWords + DICT_WEEKDAY_WEDNESDAY))
     {
       weekdayStrings[2] = GetDictionaryString(DICT_WEEKDAY_WEDNESDAY);
-      weekdays[(theLanguage - 1) * 7 + 2] = weekdayStrings[2].c_str();
+      weekdays[LanguageIndex(theLanguage) * 7 + 2] = weekdayStrings[2].c_str();
     }
     if (NFmiSettings::IsSet(baseWords + DICT_WEEKDAY_THURSDAY))
     {
       weekdayStrings[3] = GetDictionaryString(DICT_WEEKDAY_THURSDAY);
-      weekdays[(theLanguage - 1) * 7 + 3] = weekdayStrings[3].c_str();
+      weekdays[LanguageIndex(theLanguage) * 7 + 3] = weekdayStrings[3].c_str();
     }
     if (NFmiSettings::IsSet(baseWords + DICT_WEEKDAY_FRIDAY))
     {
       weekdayStrings[4] = GetDictionaryString(DICT_WEEKDAY_FRIDAY);
-      weekdays[(theLanguage - 1) * 7 + 4] = weekdayStrings[4].c_str();
+      weekdays[LanguageIndex(theLanguage) * 7 + 4] = weekdayStrings[4].c_str();
     }
     if (NFmiSettings::IsSet(baseWords + DICT_WEEKDAY_SATURDAY))
     {
       weekdayStrings[5] = GetDictionaryString(DICT_WEEKDAY_SATURDAY);
-      weekdays[(theLanguage - 1) * 7 + 5] = weekdayStrings[5].c_str();
+      weekdays[LanguageIndex(theLanguage) * 7 + 5] = weekdayStrings[5].c_str();
     }
     if (NFmiSettings::IsSet(baseWords + DICT_WEEKDAY_SUNDAY))
     {
       weekdayStrings[6] = GetDictionaryString(DICT_WEEKDAY_SUNDAY);
-      weekdays[(theLanguage - 1) * 7 + 6] = weekdayStrings[6].c_str();
+      weekdays[LanguageIndex(theLanguage) * 7 + 6] = weekdayStrings[6].c_str();
     }
 
     // Read localized month strings
     if (NFmiSettings::IsSet(baseWords + DICT_MONTH_JANUARY))
     {
       monthStrings[0] = GetDictionaryString(DICT_MONTH_JANUARY);
-      months[(theLanguage - 1) * 12 + 0] = monthStrings[0].c_str();
+      months[LanguageIndex(theLanguage) * 12 + 0] = monthStrings[0].c_str();
     }
     if (NFmiSettings::IsSet(baseWords + DICT_MONTH_FEBRUARY))
     {
       monthStrings[1] = GetDictionaryString(DICT_MONTH_FEBRUARY);
-      months[(theLanguage - 1) * 12 + 1] = monthStrings[1].c_str();
+      months[LanguageIndex(theLanguage) * 12 + 1] = monthStrings[1].c_str();
     }
     if (NFmiSettings::IsSet(baseWords + DICT_MONTH_MARCH))
     {
       monthStrings[2] = GetDictionaryString(DICT_MONTH_MARCH);
-      months[(theLanguage - 1) * 12 + 2] = monthStrings[2].c_str();
+      months[LanguageIndex(theLanguage) * 12 + 2] = monthStrings[2].c_str();
     }
     if (NFmiSettings::IsSet(baseWords + DICT_MONTH_APRIL))
     {
       monthStrings[3] = GetDictionaryString(DICT_MONTH_APRIL);
-      months[(theLanguage - 1) * 12 + 3] = monthStrings[3].c_str();
+      months[LanguageIndex(theLanguage) * 12 + 3] = monthStrings[3].c_str();
     }
     if (NFmiSettings::IsSet(baseWords + DICT_MONTH_MAY))
     {
       monthStrings[4] = GetDictionaryString(DICT_MONTH_MAY);
-      months[(theLanguage - 1) * 12 + 4] = monthStrings[4].c_str();
+      months[LanguageIndex(theLanguage) * 12 + 4] = monthStrings[4].c_str();
     }
     if (NFmiSettings::IsSet(baseWords + DICT_MONTH_JUNE))
     {
       monthStrings[5] = GetDictionaryString(DICT_MONTH_JUNE);
-      months[(theLanguage - 1) * 12 + 5] = monthStrings[5].c_str();
+      months[LanguageIndex(theLanguage) * 12 + 5] = monthStrings[5].c_str();
     }
     if (NFmiSettings::IsSet(baseWords + DICT_MONTH_JULY))
     {
       monthStrings[6] = GetDictionaryString(DICT_MONTH_JULY);
-      months[(theLanguage - 1) * 12 + 6] = monthStrings[6].c_str();
+      months[LanguageIndex(theLanguage) * 12 + 6] = monthStrings[6].c_str();
     }
     if (NFmiSettings::IsSet(baseWords + DICT_MONTH_AUGUST))
     {
       monthStrings[7] = GetDictionaryString(DICT_MONTH_AUGUST);
-      months[(theLanguage - 1) * 12 + 7] = monthStrings[7].c_str();
+      months[LanguageIndex(theLanguage) * 12 + 7] = monthStrings[7].c_str();
     }
     if (NFmiSettings::IsSet(baseWords + DICT_MONTH_SEPTEMPER))
     {
       monthStrings[8] = GetDictionaryString(DICT_MONTH_SEPTEMPER);
-      months[(theLanguage - 1) * 12 + 8] = monthStrings[8].c_str();
+      months[LanguageIndex(theLanguage) * 12 + 8] = monthStrings[8].c_str();
     }
     if (NFmiSettings::IsSet(baseWords + DICT_MONTH_OCTOBER))
     {
       monthStrings[9] = GetDictionaryString(DICT_MONTH_OCTOBER);
-      months[(theLanguage - 1) * 12 + 9] = monthStrings[9].c_str();
+      months[LanguageIndex(theLanguage) * 12 + 9] = monthStrings[9].c_str();
     }
     if (NFmiSettings::IsSet(baseWords + DICT_MONTH_NOVEMBER))
     {
       monthStrings[10] = GetDictionaryString(DICT_MONTH_NOVEMBER);
-      months[(theLanguage - 1) * 12 + 10] = monthStrings[10].c_str();
+      months[LanguageIndex(theLanguage) * 12 + 10] = monthStrings[10].c_str();
     }
     if (NFmiSettings::IsSet(baseWords + DICT_MONTH_DECEMBER))
     {
       monthStrings[11] = GetDictionaryString(DICT_MONTH_DECEMBER);
-      months[(theLanguage - 1) * 12 + 11] = monthStrings[11].c_str();
+      months[LanguageIndex(theLanguage) * 12 + 11] = monthStrings[11].c_str();
     }
   }
   catch (...)
@@ -578,7 +595,7 @@ NFmiString NFmiTime::MonthName(const FmiLanguage theLanguage) const
 {
   try
   {
-    return NFmiString(months[(theLanguage - 1) * 12 + GetMonth() - 1]);
+    return NFmiString(months[LanguageIndex(theLanguage) * 12 + GetMonth() - 1]);
   }
   catch (...)
   {
@@ -598,7 +615,7 @@ NFmiString NFmiTime::Weekday(const FmiLanguage theLanguage) const
   try
   {
     // TODO JL: tÃ¤tÃ¤ kÃ¤ytetÃ¤Ã¤n datan latauksessa
-    return NFmiString(weekdays[(theLanguage - 1) * 7 + GetWeekday() - 1]);
+    return NFmiString(weekdays[LanguageIndex(theLanguage) * 7 + GetWeekday() - 1]);
   }
   catch (...)
   {
@@ -1171,7 +1188,7 @@ bool NFmiTime::AppendTwoCharTimeCode(const NFmiString &str2,
   else if (str2 == NFmiString("WW"))
     theString += UpperCased(Weekday(theLanguage).GetChars(1, 2));
   else if (str2 == NFmiString("kk"))
-    theString += atNotation[theLanguage - 1];
+    theString += atNotation[LanguageIndex(theLanguage)];
   else
     return false;
   return true;
@@ -1353,7 +1370,7 @@ NFmiString NFmiTime::RelativeDay(FmiLanguage theLanguage,
       thePlusInd = 2;
     }
     diff = std::min(std::max(diff, -3), 3);  // pysÃ¤ytetÃ¤Ã¤n ali/ylivuotoon
-    retString = NFmiString(reldays[(theLanguage - 1) * 7 + diff + 3]);
+    retString = NFmiString(reldays[LanguageIndex(theLanguage) * 7 + diff + 3]);
     if (theFormat.GetChars(1, 4) == NFmiString("tttt"))
       retString.LowerCase();
     if (theFormat.GetChars(1, 4) == NFmiString("TTTT"))
