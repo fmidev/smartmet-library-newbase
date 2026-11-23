@@ -563,13 +563,14 @@ const NFmiAngle NFmiRotatedLatLonArea::TrueNorthAzimuth(const NFmiPoint &theLatL
   {
     using namespace std;
 
-    NFmiPoint xyWorldPoint = LatLonToWorldXY(ToRotLatLon(theLatLonPoint));
+    // LatLonToWorldXY rotates the coordinates itself
+    NFmiPoint xyWorldPoint = LatLonToWorldXY(theLatLonPoint);
     NFmiPoint latLonIncr =
         NFmiPoint(0., theLatitudeEpsilon);  // Arbitrary small latitude increment in degrees
 
     // Move up toward geo-north along the meridian of the input point
     NFmiPoint xyDistanceAlongMeridian =
-        LatLonToWorldXY(ToRotLatLon(theLatLonPoint + latLonIncr)) - xyWorldPoint;
+        LatLonToWorldXY(theLatLonPoint + latLonIncr) - xyWorldPoint;
 
     // Get the angle between 'xyDistanceAlongMeridian.X()' and map "up" direction Y-axis
     if (xyDistanceAlongMeridian.Y() == 0.)
