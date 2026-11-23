@@ -18,6 +18,8 @@
 #include "NFmiWebMercatorArea.h"
 #include <gis/CoordinateMatrix.h>
 #include <gis/SpatialReference.h>
+#include "NFmiLambertEqualArea.h"
+#include "NFmiRect.h"
 #include <regression/tframe.h>
 #include <cmath>
 #include <iostream>
@@ -355,6 +357,58 @@ void createfrombbox()
 
 // ----------------------------------------------------------------------
 /*!
+ * \brief A sub area created from an XY rectangle keeps the projection parameters
+ */
+// ----------------------------------------------------------------------
+
+void createnewarea_rect()
+{
+  using NFmiStringTools::Convert;
+
+  const NFmiRect rect(0.25, 0.25, 0.75, 0.75);
+  const NFmiPoint centre(0.5, 0.5);
+
+  {
+    NFmiStereographicArea area(
+        NFmiPoint(6, 51.3), NFmiPoint(49, 70.2), 20, NFmiPoint(0, 0), NFmiPoint(1, 1), 90, 90);
+    std::unique_ptr<NFmiArea> sub(area.CreateNewArea(rect));
+    const auto &stereo = dynamic_cast<const NFmiStereographicArea &>(*sub);
+    if (stereo.TrueLatitude() != 90)
+      TEST_FAILED("The true latitude of a stereographic sub area should be 90, not " +
+                  Convert(stereo.TrueLatitude()));
+    if (stereo.CentralLatitude() != 90 || stereo.CentralLongitude() != 20)
+      TEST_FAILED("The centre of a stereographic sub area should be 20,90");
+    // The world coordinates of the sub area are those of the original area
+    NFmiPoint expected = area.XYToWorldXY(rect.BottomLeft());
+    NFmiPoint xy = sub->XYToWorldXY(sub->BottomLeft());
+    if (expected.Distance(xy) > 1)
+      TEST_FAILED("The bottom left world coordinate of a stereographic sub area should be " +
+                  Convert(expected.X()) + "," + Convert(expected.Y()) + ", not " +
+                  Convert(xy.X()) + "," + Convert(xy.Y()));
+  }
+
+  {
+    NFmiLambertEqualArea area(
+        NFmiPoint(6, 51.3), NFmiPoint(49, 70.2), 20, NFmiPoint(0, 0), NFmiPoint(1, 1), 90, 90);
+    std::unique_ptr<NFmiArea> sub(area.CreateNewArea(rect));
+    const auto &lambert = dynamic_cast<const NFmiLambertEqualArea &>(*sub);
+    if (lambert.CentralLatitude() != 90)
+      TEST_FAILED("The central latitude of a lambert equal area sub area should be 90, not " +
+                  Convert(lambert.CentralLatitude()));
+    // The same projection means the same place for the centre of both areas
+    NFmiPoint expected = area.ToLatLon(centre);
+    NFmiPoint latlon = sub->ToLatLon(centre);
+    if (std::abs(expected.X() - latlon.X()) > 1e-6 || std::abs(expected.Y() - latlon.Y()) > 1e-6)
+      TEST_FAILED("The centre of a lambert equal area sub area should be " +
+                  Convert(expected.X()) + "," + Convert(expected.Y()) + ", not " +
+                  Convert(latlon.X()) + "," + Convert(latlon.Y()));
+  }
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+/*!
  * The actual test suite
  */
 // ----------------------------------------------------------------------
@@ -370,6 +424,7 @@ class tests : public tframe::tests
     TEST(hashvalues);
     TEST(rotlatlon_pacific);
     TEST(createfrombbox);
+    TEST(createnewarea_rect);
   }
 };
 

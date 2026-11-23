@@ -610,8 +610,14 @@ NFmiArea *NFmiStereographicArea::CreateNewArea(const NFmiRect &theRect) const
   {
     NFmiPoint bottomLeft(ToLatLon(theRect.BottomLeft()));
     NFmiPoint topRight(ToLatLon(theRect.TopRight()));
-    NFmiArea *area = new NFmiStereographicArea(
-        bottomLeft, topRight, itsCentralLongitude.Value(), TopLeft(), BottomRight());
+    NFmiArea *area = new NFmiStereographicArea(bottomLeft,
+                                               topRight,
+                                               itsCentralLongitude.Value(),
+                                               TopLeft(),
+                                               BottomRight(),
+                                               itsCentralLatitude.Value(),
+                                               itsTrueLatitude.Value(),
+                                               PacificView());
     return area;
   }
   catch (...)
