@@ -132,6 +132,35 @@ void azimuthal_centre()
 
 // ----------------------------------------------------------------------
 /*!
+ * \brief The distance from the centre of an equidistant area is the distance on the sphere
+ */
+// ----------------------------------------------------------------------
+
+void equidist_distance()
+{
+  using NFmiStringTools::Convert;
+
+  // Polar area: the distance from the pole is R * colatitude
+  NFmiEquidistArea area(
+      NFmiPoint(-10, 10), NFmiPoint(10, 80), 0, NFmiPoint(0, 0), NFmiPoint(1, 1), 90);
+
+  for (double lat : {80.0, 45.0, 1.0, 0.001, 0.0, -0.001, -1.0, -45.0})
+    for (double lon : {0.0, 30.0, -120.0})
+    {
+      NFmiPoint xy = area.LatLonToWorldXY(NFmiPoint(lon, lat));
+      double distance = sqrt(xy.X() * xy.X() + xy.Y() * xy.Y());
+      double expected = kRearth * (90 - lat) * degree;
+      if (std::abs(distance - expected) > 1)
+        TEST_FAILED("The distance of " + Convert(lon) + "," + Convert(lat) +
+                    " from the pole should be " + Convert(expected) + " m, not " +
+                    Convert(distance));
+    }
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+/*!
  * The actual test suite
  */
 // ----------------------------------------------------------------------
@@ -143,6 +172,7 @@ class tests : public tframe::tests
   {
     TEST(rotlatlon_truenorthazimuth);
     TEST(azimuthal_centre);
+    TEST(equidist_distance);
   }
 };
 

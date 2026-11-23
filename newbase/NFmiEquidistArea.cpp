@@ -285,8 +285,9 @@ double NFmiEquidistArea::K(const double delta) const
   {
     double d = std::max(-1.0, std::min(delta, 1.0));
 
-    // See ref [3] p. 228
-    if (sin(d) == 0.0 || d == 1)
+    // See ref [3] p. 228. Note that delta is the cosine of the angular distance: zero means
+    // a distance of 90 degrees, which is not a special case
+    if (d == 1)
       return kRearth;
 
     // return kRearth*d/sin(delta); // 27.7.98/EL Replaced this one ...
