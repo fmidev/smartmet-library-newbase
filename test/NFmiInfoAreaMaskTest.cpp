@@ -1,0 +1,151 @@
+// ======================================================================
+/*!
+ * \file
+ * \brief Regression tests for the NFmiInfoAreaMask function classes
+ */
+// ======================================================================
+
+#include "NFmiAreaMask.h"
+#include "NFmiAreaMaskHelperStructures.h"
+#include "NFmiCalculationCondition.h"
+#include "NFmiFastQueryInfo.h"
+#include "NFmiGlobals.h"
+#include "NFmiInfoAreaMask.h"
+#include "NFmiInfoData.h"
+#include "NFmiMetTime.h"
+#include "NFmiParameterName.h"
+#include "NFmiPoint.h"
+#include "NFmiQueryData.h"
+#include "TestQueryData.h"
+#include <regression/tframe.h>
+#include <cmath>
+#include <iostream>
+#include <memory>
+#include <string>
+#include <vector>
+
+using namespace std;
+
+namespace NFmiInfoAreaMaskTest
+{
+std::string str(double value)
+{
+  return value == kFloatMissing ? "missing" : std::to_string(value);
+}
+
+// Pressure levels from the ground up and the temperature profile used at every point and time
+
+const std::vector<float> levels{1000, 850, 700, 500, 300};
+const std::vector<float> profile{5, -2, -10, -25, -45};
+
+// Pressure level data with the same temperature profile everywhere. Optionally the lowest level
+// is missing everywhere.
+
+std::unique_ptr<NFmiQueryData> profiledata(bool lowestLevelMissing = false)
+{
+  auto data = TestQueryData::Create({kFmiTemperature}, 3, 3, 2, levels);
+  NFmiFastQueryInfo info(data.get());
+  info.First();
+  info.Param(kFmiTemperature);
+  unsigned long i = 0;
+  for (info.ResetLevel(); info.NextLevel(); i++)
+    for (info.ResetTime(); info.NextTime();)
+      for (info.ResetLocation(); info.NextLocation();)
+        info.FloatValue(i == 0 && lowestLevelMissing ? kFloatMissing : profile[i]);
+  return data;
+}
+
+// The value of vertp_findh_xxx(T, p1, p2, limits...) at the centre of the grid
+
+double vertp_findh(NFmiQueryData& theData,
+                   NFmiAreaMask::FunctionType theFunction,
+                   std::vector<float> theArguments)
+{
+  std::shared_ptr<NFmiFastQueryInfo> info(new NFmiFastQueryInfo(&theData));
+  info->First();
+  info->Param(kFmiTemperature);
+
+  // The parameter itself is the first argument of the function
+  int argumentCount = static_cast<int>(theArguments.size()) + 1;
+
+  NFmiInfoAreaMaskVertConditionalFunc mask(NFmiCalculationCondition(),
+                                           NFmiAreaMask::kInfo,
+                                           NFmiInfoData::kViewable,
+                                           info,
+                                           theFunction,
+                                           NFmiAreaMask::VertP,
+                                           argumentCount,
+                                           kFmiTemperature);
+  mask.Initialize();
+  mask.SetArguments(theArguments);
+
+  NFmiMetTime time = TestQueryData::FirstTime();
+  mask.Time(time);
+  NFmiCalculationParams params(NFmiPoint(21, 61), 4, time, 0);
+  return mask.Value(params, false);
+}
+
+// ----------------------------------------------------------------------
+
+void vertical_find_height()
+{
+  auto data = profiledata();
+
+  // The first level from the ground with T > -5 and T < -5
+  double value = vertp_findh(*data, NFmiAreaMask::ProbOver, {1000, 300, -5});
+  if (value != 1000)
+    TEST_FAILED("vertp_findh_over(T,1000,300,-5) should be 1000, not " + str(value));
+
+  value = vertp_findh(*data, NFmiAreaMask::ProbUnder, {1000, 300, -5});
+  if (value != 700)
+    TEST_FAILED("vertp_findh_under(T,1000,300,-5) should be 700, not " + str(value));
+
+  value = vertp_findh(*data, NFmiAreaMask::ProbUnder, {1000, 300, -50});
+  if (value != kFloatMissing)
+    TEST_FAILED("vertp_findh_under(T,1000,300,-50) should be missing, not " + str(value));
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+
+void vertical_find_height_between()
+{
+  auto data = profiledata();
+
+  // The upper limit must be used too: 5 and -2 are above the range, -10 is the first one inside
+  double value = vertp_findh(*data, NFmiAreaMask::ProbBetween, {1000, 300, -15, -5});
+  if (value != 700)
+    TEST_FAILED("vertp_findh_between(T,1000,300,-15,-5) should be 700, not " + str(value));
+
+  value = vertp_findh(*data, NFmiAreaMask::ProbBetweenEq, {1000, 300, -25, -25});
+  if (value != 500)
+    TEST_FAILED("vertp_findh_betweeneq(T,1000,300,-25,-25) should be 500, not " + str(value));
+
+  value = vertp_findh(*data, NFmiAreaMask::ProbBetween, {1000, 300, -9, -3});
+  if (value != kFloatMissing)
+    TEST_FAILED("vertp_findh_between(T,1000,300,-9,-3) should be missing, not " + str(value));
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+
+class tests : public tframe::tests
+{
+  const char* error_message_prefix() const override { return "\n\t"; }
+  void test() override
+  {
+    TEST(vertical_find_height);
+    TEST(vertical_find_height_between);
+  }
+};
+
+}  // namespace NFmiInfoAreaMaskTest
+
+int main()
+{
+  cout << endl << "NFmiInfoAreaMask tester" << endl << "=======================" << endl;
+  NFmiInfoAreaMaskTest::tests t;
+  return t.run();
+}

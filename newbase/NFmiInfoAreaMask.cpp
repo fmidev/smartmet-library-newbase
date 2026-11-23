@@ -3480,8 +3480,9 @@ bool NFmiInfoAreaMaskVertConditionalFunc::InitializeFromArguments()
     itsLimit1 = itsArgumentVector[2];
     itsLimit2 = kFloatMissing;  // Huom! tämä voi olla puuttuva, jos kyse on simppelistä
                                 // get-funktiosta (esim. vertp_get(WS_Hir, pressure))
-    if (itsArgumentVector.size() > 4)
-      itsLimit2 = itsArgumentVector[4];
+    // The arguments are start level, end level, limit1 and for the between-functions limit2
+    if (itsArgumentVector.size() > 3)
+      itsLimit2 = itsArgumentVector[3];
 
     if (itsStartLevelValue == kFloatMissing || itsEndLevelValue == kFloatMissing)
       return false;  // jos alku/loppu level arvo on puuttuvaa, ei voi tehdä mitään järkevää
