@@ -62,6 +62,35 @@ double value_or_missing(unsigned long theValue, unsigned long theMissingValue)
     return theValue;
   return kFloatMissing;
 }
+
+// In version 7 high clouds are stored as a class 0...6 for 0-4, 5-19, 20-39, 40-59, 60-79,
+// 80-94 and 95-100 %, while the other cloud covers are tenths. These are the lower limits of
+// the classes in tenths: the smallest total cloudiness the class allows. The lower limit is
+// used instead of the class centre so that high clouds equal to the total cloudiness never
+// change the total cloudiness.
+
+const unsigned long gHighCloudsV7MinTenths[] = {0, 1, 2, 4, 6, 8, 10};
+
+// The smallest total cloudiness in tenths allowed by the stored (non missing) high clouds
+
+unsigned long high_clouds_min_tenths(unsigned long theHighClouds, double theInfoVersion)
+{
+  if (theInfoVersion < 7.)
+    return theHighClouds;
+  return gHighCloudsV7MinTenths[std::min(theHighClouds, 6UL)];
+}
+
+// The largest high cloud value to store which the total cloudiness in tenths allows
+
+unsigned long high_clouds_max_value(unsigned long theTenths, double theInfoVersion)
+{
+  if (theInfoVersion < 7.)
+    return theTenths;
+  unsigned long value = 6;
+  while (value > 0 && gHighCloudsV7MinTenths[value] > theTenths)
+    value--;
+  return value;
+}
 }  // namespace
 
 // ----------------------------------------------------------------------
@@ -450,9 +479,15 @@ void NFmiWeatherAndCloudiness::CalcClouds(unsigned long theCloudSymbol)
       else if (theCloudSymbol / 1000 == 3 && TotalCloudiness() == kT4BitMissing)
         SetTotalCloudiness(9);
 
+      // High clouds equal to the total cloudiness (version 7 stores a class, not tenths)
+      unsigned long highClouds = TotalCloudiness();
+      if (itsInfoVersion >= 7.)
+        highClouds = (TotalCloudiness() == kT4BitMissing ? HighCloudsMissingValue()
+                                                         : HighCloudsV7(10. * TotalCloudiness()));
+
       if ((theCloudSymbol / 100) % 10 == 5)
       {
-        SetHighClouds(TotalCloudiness());
+        SetHighClouds(highClouds);
         SetLowClouds(0);
         SetMiddleClouds(0);
       }
@@ -470,7 +505,7 @@ void NFmiWeatherAndCloudiness::CalcClouds(unsigned long theCloudSymbol)
       }
       if ((theCloudSymbol / 100) % 10 == 6)
       {
-        SetHighClouds(TotalCloudiness());
+        SetHighClouds(highClouds);
         SetLowClouds(TotalCloudiness());
         SetMiddleClouds(TotalCloudiness());
       }
@@ -4378,8 +4413,9 @@ unsigned long NFmiWeatherAndCloudiness::CalcTotalCloudiness()
         N = LowClouds();
       if (MiddleClouds() != kT4BitMissing && N < MiddleClouds())
         N = MiddleClouds();
-      if (HighClouds() != HighCloudsMissingValue() && N < HighClouds())
-        N = HighClouds();
+      if (HighClouds() != HighCloudsMissingValue() &&
+          N < high_clouds_min_tenths(HighClouds(), itsInfoVersion))
+        N = high_clouds_min_tenths(HighClouds(), itsInfoVersion);
     }
     return N;
   }
@@ -4552,8 +4588,9 @@ bool NFmiWeatherAndCloudiness::TotalCloudiness(unsigned long theValue)
           SetLowClouds(theValue);
         if (MiddleClouds() != kT4BitMissing && MiddleClouds() > theValue)
           SetMiddleClouds(theValue);
-        if (HighClouds() != HighCloudsMissingValue() && HighClouds() > theValue)
-          SetHighClouds(theValue);
+        if (HighClouds() != HighCloudsMissingValue() &&
+            high_clouds_min_tenths(HighClouds(), itsInfoVersion) > theValue)
+          SetHighClouds(high_clouds_max_value(theValue, itsInfoVersion));
       }
       return true;
     }

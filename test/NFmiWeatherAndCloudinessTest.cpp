@@ -164,6 +164,88 @@ void precipitation_form_classes()
 
 // ----------------------------------------------------------------------
 
+// In version 7 high clouds are stored as a class 0...6 (0, 10, 30, 50, 70, 90, 100 %), the
+// other cloud covers as tenths. The class number must not be used as tenths.
+
+void high_clouds_v7()
+{
+  auto total = [](NFmiWeatherAndCloudiness& w) { return w.SubValue(kFmiTotalCloudCover); };
+  auto high = [](NFmiWeatherAndCloudiness& w) { return w.SubValue(kFmiHighCloudCover); };
+
+  {
+    NFmiWeatherAndCloudiness weather(7.);
+    weather.SubValue(100, kFmiHighCloudCover);
+    if (total(weather) != 100)
+      TEST_FAILED("High clouds 100% should give total cloudiness 100%, got " + str(total(weather)));
+  }
+  {
+    // The class 40...59 % implies a total cloudiness of at least 40%
+    NFmiWeatherAndCloudiness weather(7.);
+    weather.SubValue(50, kFmiHighCloudCover);
+    if (total(weather) != 40)
+      TEST_FAILED("High clouds 50% should give total cloudiness 40%, got " + str(total(weather)));
+  }
+
+  // High clouds equal to the total cloudiness must not change the total cloudiness
+  for (double value : {0., 5., 10., 20., 30., 44., 50., 60., 70., 80., 90., 95., 100.})
+  {
+    NFmiWeatherAndCloudiness weather(7.);
+    weather.SubValue(value, kFmiTotalCloudCover);
+    double expected = total(weather);
+    double expectedhigh = NFmiWeatherAndCloudiness(7.).SubValue(kFmiHighCloudCover);
+    {
+      NFmiWeatherAndCloudiness tmp(7.);
+      tmp.SubValue(value, kFmiHighCloudCover);
+      expectedhigh = high(tmp);
+    }
+    weather.SubValue(value, kFmiHighCloudCover);
+    if (total(weather) != expected)
+      TEST_FAILED("Total cloudiness " + str(expected) + " changed to " + str(total(weather)) +
+                  " when setting high clouds " + str(value));
+
+    // and the other way round
+    NFmiWeatherAndCloudiness weather2(7.);
+    weather2.SubValue(value, kFmiHighCloudCover);
+    weather2.SubValue(value, kFmiTotalCloudCover);
+    if (high(weather2) != expectedhigh)
+      TEST_FAILED("High clouds " + str(expectedhigh) + " changed to " + str(high(weather2)) +
+                  " when setting total cloudiness " + str(value));
+  }
+
+  {
+    // Total cloudiness limits the high clouds
+    NFmiWeatherAndCloudiness weather(7.);
+    weather.SubValue(100, kFmiHighCloudCover);
+    weather.SubValue(50, kFmiTotalCloudCover);
+    if (total(weather) != 50 || high(weather) != 50)
+      TEST_FAILED("High clouds 100% and then total cloudiness 50% should give 50% and 50%, got " +
+                  str(high(weather)) + " and " + str(total(weather)));
+  }
+  {
+    // Cloud symbol 3600: all cloud layers get the total cloudiness
+    NFmiWeatherAndCloudiness weather(3600, 0, 5, 70, kFloatMissing, 0, 7.);
+    if (high(weather) != 70)
+      TEST_FAILED("Cloud symbol 3600 with total cloudiness 70% should give high clouds 70%, got " +
+                  str(high(weather)));
+    NFmiWeatherAndCloudiness weather2(3500, 0, 5, 100, kFloatMissing, 0, 7.);
+    if (high(weather2) != 100)
+      TEST_FAILED("Cloud symbol 3500 with total cloudiness 100% should give high clouds 100%, got " +
+                  str(high(weather2)));
+  }
+  {
+    // Version 6 stores tenths
+    NFmiWeatherAndCloudiness weather(6.);
+    weather.SubValue(50, kFmiHighCloudCover);
+    if (total(weather) != 50 || high(weather) != 50)
+      TEST_FAILED("Version 6 high clouds 50% should give total cloudiness 50%, got " +
+                  str(total(weather)));
+  }
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+
 class tests : public tframe::tests
 {
   const char* error_message_prefix() const override { return "\n\t"; }
@@ -174,6 +256,7 @@ class tests : public tframe::tests
     TEST(precipitation);
     TEST(missing_values);
     TEST(precipitation_form_classes);
+    TEST(high_clouds_v7);
   }
 };
 
