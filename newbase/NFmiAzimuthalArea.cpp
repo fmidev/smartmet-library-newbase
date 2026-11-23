@@ -463,8 +463,9 @@ const NFmiPoint NFmiAzimuthalArea::WorldXYToLatLon(const NFmiPoint &theXYPoint) 
 
     lat0 = FmiRad(centralLat);  // = Reference latitude = central latitude
 
+    // The centre in degrees (lat0 is in radians)
     if (xyDist == 0.0)
-      return NFmiPoint(centralLon, lat0);
+      return NFmiPoint(centralLon, centralLat);
 
     // Delta angle for the tangential plane depends on the tangential XY distance
     delta = CalcDelta(xyDist);
