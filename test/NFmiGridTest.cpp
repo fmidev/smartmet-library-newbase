@@ -61,7 +61,8 @@ void xytogrid()
   using NFmiStringTools::Convert;
 
   // An 11x11 grid with a one degree spacing, the XY rectangle is 100,100 - 200,200
-  NFmiLatLonArea area(NFmiPoint(20, 60), NFmiPoint(30, 70), NFmiPoint(100, 100), NFmiPoint(200, 200));
+  NFmiLatLonArea area(
+      NFmiPoint(20, 60), NFmiPoint(30, 70), NFmiPoint(100, 100), NFmiPoint(200, 200));
   NFmiGrid grid(&area, 11, 11);
 
   // XY 100,200 is the bottom left corner, and one grid step is 10 units

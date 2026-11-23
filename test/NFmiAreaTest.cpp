@@ -77,7 +77,7 @@ void azimuthal_centre()
     // And the pole maps to the origin
     NFmiPoint xy = area.LatLonToWorldXY(NFmiPoint(20, 90));
     if (std::abs(xy.X()) > 1e-3 || std::abs(xy.Y()) > 1e-3)
-      TEST_FAILED("The pole should be at the world coordinate origin of a polar stereographic area");
+      TEST_FAILED("The pole should be at the world coordinate origin of a stereographic area");
   }
 
   {

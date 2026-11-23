@@ -1120,7 +1120,8 @@ void eastedge()
   const NFmiPoint latlon(22, 60.5);
 
   {
-    auto data = TestQueryData::Create({kFmiTemperature, kFmiWindSpeedMS, kFmiWindDirection}, 3, 3, 2);
+    auto data =
+        TestQueryData::Create({kFmiTemperature, kFmiWindSpeedMS, kFmiWindDirection}, 3, 3, 2);
     NFmiFastQueryInfo info(data.get());
     info.First();
     info.Param(kFmiTemperature);
