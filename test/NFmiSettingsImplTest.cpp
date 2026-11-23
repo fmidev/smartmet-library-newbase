@@ -202,6 +202,43 @@ void read()
       TEST_FAILED("read(settings_spaces.conf) failed");
   }
 
+  // The text "include" inside a name or a value is not an include directive
+  {
+    NFmiSettingsImpl::Instance().Clear();
+
+    const std::string incfile = "test_included.conf";
+    const std::string conffile = "test_include.conf";
+    {
+      std::ofstream out(incfile.c_str());
+      out << "inc = 3" << std::endl;
+    }
+    {
+      std::ofstream out(conffile.c_str());
+      out << "a = 1" << std::endl
+          << "cpath = /usr/include/foo" << std::endl
+          << "include_stations = true" << std::endl
+          << "include " << incfile << std::endl
+          << "last = include" << std::endl;
+    }
+
+    bool ok = NFmiSettingsImpl::Instance().Read(conffile);
+    NFmiFileSystem::RemoveFile(conffile);
+    NFmiFileSystem::RemoveFile(incfile);
+
+    if (!ok)
+      TEST_FAILED("Failed to read a file with the text include in a name and in a value");
+    if (NFmiSettingsImpl::Instance().Value("a") != "1")
+      TEST_FAILED("a should be 1");
+    if (NFmiSettingsImpl::Instance().Value("cpath") != "/usr/include/foo")
+      TEST_FAILED("cpath should be /usr/include/foo");
+    if (NFmiSettingsImpl::Instance().Value("include_stations") != "true")
+      TEST_FAILED("include_stations should be true");
+    if (NFmiSettingsImpl::Instance().Value("inc") != "3")
+      TEST_FAILED("inc should be 3 from the included file");
+    if (NFmiSettingsImpl::Instance().Value("last") != "include")
+      TEST_FAILED("last should be include");
+  }
+
   try
   {
     NFmiSettingsImpl::Instance().Clear();

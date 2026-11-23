@@ -305,6 +305,35 @@ void RemovePossibleCharactersFromStartAndEnd(std::string &theString, char theCha
     throw Fmi::Exception::Trace(BCP, "Operation failed!");
   }
 }
+
+// Find the next include directive. The directive must be a word of its own: at the start of
+// the text or after white space, and followed by a space or a tab. A plain substring search
+// would also match for example the path /usr/include/foo and the name include_stations.
+
+std::string::size_type FindDirective(const std::string &theString,
+                                     const std::string &theDirective,
+                                     std::string::size_type thePos = 0)
+{
+  try
+  {
+    std::string::size_type pos = theString.find(theDirective, thePos);
+    while (pos != std::string::npos)
+    {
+      const std::string::size_type next = pos + theDirective.size();
+      const bool startok = (pos == 0 || isspace(static_cast<unsigned char>(theString[pos - 1])));
+      const bool endok =
+          (next < theString.size() && (theString[next] == ' ' || theString[next] == '\t'));
+      if (startok && endok)
+        return pos;
+      pos = theString.find(theDirective, pos + 1);
+    }
+    return pos;
+  }
+  catch (...)
+  {
+    throw Fmi::Exception::Trace(BCP, "Operation failed!");
+  }
+}
 }  // namespace
 
 // ----------------------------------------------------------------------
@@ -329,7 +358,7 @@ bool NFmiPreProcessor::Include()
     string fileName;
     std::string::size_type lenDef = itsIncludeDirective.length();
     std::string::size_type posHelp = 0;
-    std::string::size_type pos = oldString.find(itsIncludeDirective);
+    std::string::size_type pos = FindDirective(oldString, itsIncludeDirective);
     if (pos == string::npos)
     {
       fNoFilesIncluded = true;
@@ -364,7 +393,7 @@ bool NFmiPreProcessor::Include()
         // ei ole newlineä
       }
       oldString = oldString.substr(posHelp + 1);
-      pos = oldString.find(itsIncludeDirective);
+      pos = FindDirective(oldString, itsIncludeDirective);
     }
     newString += oldString;
     itsString = newString;
