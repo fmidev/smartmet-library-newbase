@@ -445,14 +445,14 @@ bool NFmiTimeList::operator==(const NFmiTimeList &theList) const
 {
   try
   {
-    bool retVal = false;
     for (this->Reset(), theList.Reset(); this->Next() && theList.Next();)
     {
       if (!(this->Current()->IsEqual(*(theList.Current()))))
         return false;
-      retVal = true;
     }
-    return retVal;
+    // A list is not equal to a longer list starting with the same times, and two empty lists
+    // are equal
+    return NumberOfItems() == theList.NumberOfItems();
   }
   catch (...)
   {

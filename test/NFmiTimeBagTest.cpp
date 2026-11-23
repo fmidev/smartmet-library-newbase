@@ -10,6 +10,8 @@
 #include "NFmiStaticTime.h"
 #include "NFmiString.h"
 #include "NFmiTimeBag.h"
+#include "NFmiTimeDescriptor.h"
+#include "NFmiTimeList.h"
 #include "NFmiTimePeriod.h"
 #include <regression/tframe.h>
 #include <iostream>
@@ -172,6 +174,46 @@ void intersection_and_prune()
 
 // ----------------------------------------------------------------------
 
+void timelist_equality()
+{
+  NFmiTimeList two, three, other, empty1, empty2;
+  two.Add(new NFmiMetTime(t(5, 0)));
+  two.Add(new NFmiMetTime(t(5, 1)));
+  three.Add(new NFmiMetTime(t(5, 0)));
+  three.Add(new NFmiMetTime(t(5, 1)));
+  three.Add(new NFmiMetTime(t(5, 2)));
+  other.Add(new NFmiMetTime(t(5, 0)));
+  other.Add(new NFmiMetTime(t(5, 2)));
+
+  NFmiTimeList copy(two);
+  if (!(two == copy))
+    TEST_FAILED("A time list should be equal to its copy");
+  if (two == other)
+    TEST_FAILED("Time lists with different times should not be equal");
+  if (two == three || three == two)
+    TEST_FAILED("A time list should not be equal to a longer list starting with the same times");
+  if (!(empty1 == empty2))
+    TEST_FAILED("Two empty time lists should be equal");
+  if (empty1 == two || two == empty1)
+    TEST_FAILED("An empty time list should not be equal to a list with times");
+
+  // Time descriptors follow
+  NFmiTimeDescriptor desc2(t(5, 0), two);
+  NFmiTimeDescriptor desc3(t(5, 0), three);
+  NFmiTimeDescriptor desc2b(t(5, 0), copy);
+  NFmiTimeDescriptor bagdesc(t(5, 0), NFmiTimeBag(t(5, 0), t(5, 1), 60));
+  if (!(desc2 == desc2b))
+    TEST_FAILED("Time descriptors with the same time list should be equal");
+  if (desc2 == desc3)
+    TEST_FAILED("Time descriptors with 2 and 3 times should not be equal");
+  if (desc2 == bagdesc || bagdesc == desc2)
+    TEST_FAILED("A time descriptor with a time list should not be equal to one with a time bag");
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+
 class tests : public tframe::tests
 {
   const char* error_message_prefix() const override { return "\n\t"; }
@@ -181,6 +223,7 @@ class tests : public tframe::tests
     TEST(inside_and_current);
     TEST(nearest_time);
     TEST(intersection_and_prune);
+    TEST(timelist_equality);
   }
 };
 

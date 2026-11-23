@@ -1201,6 +1201,12 @@ bool NFmiTimeDescriptor::operator==(const NFmiTimeDescriptor &theTimeDescriptor)
       if (!(*(this->itsTimeList) == *(theTimeDescriptor.itsTimeList)))
         return false;
     }
+    else if ((this->itsValidTimeBag && theTimeDescriptor.itsTimeList) ||
+             (this->itsTimeList && theTimeDescriptor.itsValidTimeBag))
+    {
+      // a time bag is never equal to a time list
+      return false;
+    }
     return retVal;
   }
   catch (...)
