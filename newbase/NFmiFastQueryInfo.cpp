@@ -4108,11 +4108,13 @@ float NFmiFastQueryInfo::FastPressureLevelValue(double xInd, double yInd)
           GetGridDataIndex(itsGridXNumber, static_cast<int>(xInd), static_cast<int>(yInd));
       LocationIndex(bottomLeftLocIndex);
       float bottomLeftValue = FloatValue();
-      MoveRight();
+      // The move fails on the east edge, then the move back must be skipped
+      bool movedRight = MoveRight();
       float bottomRightValue = FloatValue();
       MoveUp();
       float topRightValue = FloatValue();
-      MoveLeft();
+      if (movedRight)
+        MoveLeft();
       float topLeftValue = FloatValue();
 
       auto param = static_cast<FmiParameterName>(Param().GetParamIdent());
@@ -4697,10 +4699,12 @@ float NFmiFastQueryInfo::HeightValue(float theHeight, const NFmiPoint &theLatlon
             itsGridXNumber, static_cast<int>(gpoint.X()), static_cast<int>(gpoint.Y()));
         LocationIndex(bottomLeftLocIndex);
         float bottomLeftValue = HeightValue(theHeight);
-        MoveRight();
+        // The move fails on the east edge, then the move back must be skipped
+        bool movedRight = MoveRight();
         float bottomRightValue = HeightValue(theHeight);
         MoveUp();
-        MoveLeft();
+        if (movedRight)
+          MoveLeft();
         float topLeftValue = HeightValue(theHeight);
         MoveRight();
         float topRightValue = HeightValue(theHeight);

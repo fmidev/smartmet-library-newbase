@@ -1815,13 +1815,15 @@ float NFmiQueryInfo::InterpolatedValueForWeatherAndCloudiness(const NFmiMetTime 
     MoveDown(theYShift);
     NFmiWeatherAndCloudiness bottomLeftweather(itsInfoVersion);
     bottomLeftweather.TransformFromFloatValue(InterpolatedValue(theTime, theMaxMinuteRange));
-    MoveRight(1);
+    // The move fails on the east edge, then the move back must be skipped
+    bool movedRight = MoveRight(1);
     NFmiWeatherAndCloudiness bottomRightweather(itsInfoVersion);
     bottomRightweather.TransformFromFloatValue(InterpolatedValue(theTime, theMaxMinuteRange));
     MoveUp(1);
     NFmiWeatherAndCloudiness topRightweather(itsInfoVersion);
     topRightweather.TransformFromFloatValue(InterpolatedValue(theTime, theMaxMinuteRange));
-    MoveLeft(1);
+    if (movedRight)
+      MoveLeft(1);
     NFmiWeatherAndCloudiness topLeftweather(itsInfoVersion);
     topLeftweather.TransformFromFloatValue(InterpolatedValue(theTime, theMaxMinuteRange));
 
@@ -1957,13 +1959,15 @@ float NFmiQueryInfo::InterpolatedValueForTotalWind(const NFmiMetTime &theTime,
     MoveDown(theYShift);
     NFmiTotalWind bottomLeftweather(itsInfoVersion);
     bottomLeftweather.TransformFromFloatValue(InterpolatedValue(theTime, theMaxMinuteRange));
-    MoveRight(1);
+    // The move fails on the east edge, then the move back must be skipped
+    bool movedRight = MoveRight(1);
     NFmiTotalWind bottomRightweather(itsInfoVersion);
     bottomRightweather.TransformFromFloatValue(InterpolatedValue(theTime, theMaxMinuteRange));
     MoveUp(1);
     NFmiTotalWind topRightweather(itsInfoVersion);
     topRightweather.TransformFromFloatValue(InterpolatedValue(theTime, theMaxMinuteRange));
-    MoveLeft(1);
+    if (movedRight)
+      MoveLeft(1);
     NFmiTotalWind topLeftweather(itsInfoVersion);
     topLeftweather.TransformFromFloatValue(InterpolatedValue(theTime, theMaxMinuteRange));
 
@@ -5105,9 +5109,11 @@ void NFmiQueryInfo::GetCachedPressureLevelValues(float P,
       MoveDown();
 
     theValues[0] = PressureLevelValue(P);
-    MoveRight();
+    // The move fails on the east edge, then the move back must be skipped
+    bool movedRight = MoveRight();
     theValues[1] = PressureLevelValue(P);
-    MoveLeft();
+    if (movedRight)
+      MoveLeft();
     MoveUp();
     theValues[3] = PressureLevelValue(P);
     MoveRight();
@@ -5280,11 +5286,13 @@ float NFmiQueryInfo::CornerInterpolatedValue(const NFmiMetTime &theTime,
   MoveLeft(xShift);
   MoveDown(yShift);
   float bottomLeftValue = InterpolatedValue(theTime, theMaxMinuteRange);
-  MoveRight(1);
+  // A move fails on the east or north edge, then the move back must be skipped
+  bool movedRight = MoveRight(1);
   float bottomRightValue = InterpolatedValue(theTime, theMaxMinuteRange);
-  MoveUp(1);
+  bool movedUp = MoveUp(1);
   float topRightValue = InterpolatedValue(theTime, theMaxMinuteRange);
-  MoveLeft(1);
+  if (movedRight)
+    MoveLeft(1);
   float topLeftValue = InterpolatedValue(theTime, theMaxMinuteRange);
 
   if (param == kFmiWindDirection)
@@ -5293,11 +5301,14 @@ float NFmiQueryInfo::CornerInterpolatedValue(const NFmiMetTime &theTime,
     float tlWS = InterpolatedValue(theTime, theMaxMinuteRange);  // aloitetaan top-leftistä
                                                                  // ja haetaan kaikki nurkat
                                                                  // move-komennoilla
-    MoveRight(1);
+    if (movedRight)
+      MoveRight(1);
     float trWS = InterpolatedValue(theTime, theMaxMinuteRange);  // top-right
-    MoveDown(1);
+    if (movedUp)
+      MoveDown(1);
     float brWS = InterpolatedValue(theTime, theMaxMinuteRange);  // bottom-right
-    MoveLeft(1);
+    if (movedRight)
+      MoveLeft(1);
     float blWS = InterpolatedValue(theTime, theMaxMinuteRange);  // bottom-left
     Param(kFmiWindDirection);  // palautetaan tuulensuunta takaisin parametriksi
     double dx = gpoint.X() - floor(gpoint.X());

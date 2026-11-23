@@ -28,6 +28,8 @@
 #include <memory>
 #include <string>
 
+// Fill all times and levels of the current parameter with 10*column + 3*row
+
 void fillcolumnsandrows(NFmiFastQueryInfo &info)
 {
   unsigned long nx = info.GridXNumber();
@@ -1106,6 +1108,94 @@ void cachedwinddirection()
   TEST_PASSED();
 }
 
+// Interpolation on the east edge of the grid must use the last column only
+
+void eastedge()
+{
+  using NFmiStringTools::Convert;
+
+  // On the last column (20) half way between rows 0 and 1: (20 + 23)/2
+  const float expected = 21.5F;
+  const NFmiPoint latlon(22, 60.5);
+
+  {
+    auto data = TestQueryData::Create({kFmiTemperature, kFmiWindSpeedMS, kFmiWindDirection}, 3, 3, 2);
+    NFmiFastQueryInfo info(data.get());
+    info.First();
+    info.Param(kFmiTemperature);
+    fillcolumnsandrows(info);
+    info.Param(kFmiWindDirection);
+    fillcolumnsandrows(info);
+    // Wind speed is missing at column 1 on rows 0 and 1, which must not matter
+    // on the last column or on the last row
+    info.Param(kFmiWindSpeedMS);
+    fillcolumnsandrows(info);
+    info.FirstLevel();
+    for (info.ResetTime(); info.NextTime();)
+      for (unsigned long i = 1; i < 6; i += 3)
+      {
+        info.LocationIndex(i);
+        info.FloatValue(kFloatMissing);
+      }
+
+    info.First();
+    info.Param(kFmiTemperature);
+
+    float value = info.InterpolatedValue(latlon, TestQueryData::Time(30), 360);
+    if (std::abs(value - expected) > 0.001)
+      TEST_FAILED("InterpolatedValue(latlon,time) should be 21.5 on the east edge, not " +
+                  Convert(value));
+
+    info.First();
+    info.Param(kFmiTemperature);
+    value = info.FastPressureLevelValue(2.0, 0.5);
+    if (std::abs(value - expected) > 0.001)
+      TEST_FAILED("FastPressureLevelValue(2,0.5) should be 21.5 on the east edge, not " +
+                  Convert(value));
+
+    // The wind speeds must be read from the same points as the directions
+    info.First();
+    info.Param(kFmiWindDirection);
+    value = info.InterpolatedValue(latlon, TestQueryData::Time(30), 360);
+    if (std::abs(value - expected) > 0.001)
+      TEST_FAILED("Wind direction should be 21.5 on the east edge, not " + Convert(value));
+
+    // On the last row half way between columns 1 and 2: directions 16 and 26
+    info.First();
+    info.Param(kFmiWindDirection);
+    value = info.InterpolatedValue(NFmiPoint(21.5, 62), TestQueryData::Time(30), 360);
+    if (std::abs(value - 21) > 0.001)
+      TEST_FAILED("Wind direction should be 21 on the north edge, not " + Convert(value));
+  }
+
+  {
+    auto data = TestQueryData::Create({kFmiTemperature}, 3, 3, 2, {50, 100, 200}, kFmiHeight);
+    NFmiFastQueryInfo info(data.get());
+    info.First();
+    fillcolumnsandrows(info);
+    info.First();
+    float value = info.HeightValue(100, latlon);
+    if (std::abs(value - expected) > 0.001)
+      TEST_FAILED("HeightValue(height,latlon) should be 21.5 on the east edge, not " +
+                  Convert(value));
+  }
+
+  {
+    auto data = TestQueryData::Create({kFmiTemperature}, 3, 3, 2, {1000, 850, 700});
+    NFmiFastQueryInfo info(data.get());
+    info.First();
+    fillcolumnsandrows(info);
+    info.First();
+    NFmiLocationCache cache = info.CalcLocationCache(latlon);
+    float value = info.CachedPressureLevelValue(850, cache);
+    if (std::abs(value - expected) > 0.001)
+      TEST_FAILED("CachedPressureLevelValue should be 21.5 on the east edge, not " +
+                  Convert(value));
+  }
+
+  TEST_PASSED();
+}
+
 // ----------------------------------------------------------------------
 /*!
  * The actual test suite
@@ -1155,6 +1245,7 @@ class tests : public tframe::tests
     TEST(activateparam);
     TEST(getleveltovec);
     TEST(cachedwinddirection);
+    TEST(eastedge);
   }
 };
 
