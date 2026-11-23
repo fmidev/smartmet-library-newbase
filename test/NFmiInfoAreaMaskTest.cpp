@@ -241,6 +241,29 @@ void gradient_y_near_edges()
 
 // ----------------------------------------------------------------------
 
+void gradient_y_along_longitudes()
+{
+  // Columns two degrees apart, rows one degree apart. Peeking along the longitudes must
+  // use the distance between the rows, not the distance between the columns.
+  auto data = rowdata(5, 7, 2, 1);
+  const NFmiPoint centre(24, 63);
+
+  double gridvalue = grady(*data, centre, false);
+  double tudevalue = grady(*data, centre, true);
+
+  if (gridvalue == kFloatMissing || tudevalue == kFloatMissing)
+    TEST_FAILED("The y-gradients should not be missing in the centre of the grid");
+
+  // The rows are along the latitudes, so both ways should agree
+  if (std::abs(tudevalue / gridvalue - 1) > 0.01)
+    TEST_FAILED("The y-gradient along the longitudes should be " + std::to_string(gridvalue) +
+                ", not " + std::to_string(tudevalue));
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+
 class tests : public tframe::tests
 {
   const char* error_message_prefix() const override { return "\n\t"; }
@@ -250,6 +273,7 @@ class tests : public tframe::tests
     TEST(vertical_find_height_between);
     TEST(vertical_find_height_missing);
     TEST(gradient_y_near_edges);
+    TEST(gradient_y_along_longitudes);
   }
 };
 

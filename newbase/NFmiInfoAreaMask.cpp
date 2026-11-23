@@ -1780,7 +1780,7 @@ NFmiLocationCache NFmiInfoAreaMaskMetFuncBase::CalcPeekedLocation(
         loc.SetLocation(270., theOffsetX * itsGridPointWidthInMeters, usePacificView);
       // y-suunnassa offsetin merkkisyys osaa siirtää pistettä oikein
       if (theOffsetY != 0)
-        loc.SetLocation(360., theOffsetY * itsGridPointWidthInMeters, usePacificView);
+        loc.SetLocation(360., theOffsetY * itsGridPointHeightInMeters, usePacificView);
       NFmiLocationCache locationCache = CalcLocationCache(loc.GetLocation());
       return locationCache;
     }
