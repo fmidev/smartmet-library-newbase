@@ -240,10 +240,6 @@ void isactiveparam()
 {
   TEST_NOT_IMPLEMENTED();
 }
-void activateparam()
-{
-  TEST_NOT_IMPLEMENTED();
-}
 void activatelocation()
 {
   TEST_NOT_IMPLEMENTED();
@@ -966,6 +962,53 @@ void flightroutevalues()
   TEST_PASSED();
 }
 
+// ActivateParam must change the activity of the current parameter of the fast info
+
+void activateparam()
+{
+  using NFmiStringTools::Convert;
+
+  auto data = TestQueryData::Create({kFmiTemperature, kFmiPressure, kFmiHumidity}, 2, 2, 2);
+  NFmiFastQueryInfo info(data.get());
+  info.First();
+
+  for (unsigned long idx = 0; idx < 3; idx++)
+  {
+    info.ParamIndex(idx);
+    if (!info.ActivateParam(false))
+      TEST_FAILED("ActivateParam(false) failed for parameter " + Convert(idx));
+    for (unsigned long i = 0; i < 3; i++)
+    {
+      info.ParamIndex(i);
+      if (info.IsActiveParam() != (i != idx))
+        TEST_FAILED("Parameter " + Convert(i) + " should be " +
+                    (i != idx ? "active" : "inactive") + " after deactivating parameter " +
+                    Convert(idx));
+    }
+    info.ParamIndex(idx);
+    info.ActivateParam(true);
+    if (!info.IsActiveParam())
+      TEST_FAILED("Parameter " + Convert(idx) + " should be active after ActivateParam(true)");
+  }
+
+  // The same directly for the parameter bag: the current parameter must not change
+  NFmiParamBag bag = info.ParamBag();
+  bag.Reset();
+  bag.Next();
+  if (!bag.SetActive(2, false))
+    TEST_FAILED("NFmiParamBag::SetActive(2,false) failed");
+  if (bag.Param(2)->IsActive())
+    TEST_FAILED("Parameter 2 of the bag should be inactive after SetActive(2,false)");
+  if (!bag.Param(0)->IsActive())
+    TEST_FAILED("Parameter 0 of the bag should be active after SetActive(2,false)");
+  if (bag.CurrentIndex() != 0)
+    TEST_FAILED("SetActive(2,false) should not change the current parameter of the bag");
+  if (bag.SetActive(3, false))
+    TEST_FAILED("NFmiParamBag::SetActive(3,false) should fail for a bag of 3 parameters");
+
+  TEST_PASSED();
+}
+
 // ----------------------------------------------------------------------
 /*!
  * The actual test suite
@@ -1012,6 +1055,7 @@ class tests : public tframe::tests
     TEST(classid);
     TEST(infoversion);
     TEST(flightroutevalues);
+    TEST(activateparam);
   }
 };
 

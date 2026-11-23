@@ -591,11 +591,11 @@ bool NFmiParamBag::SetActive(unsigned long theIndex, bool isActive, bool fIgnore
       }
     }
 
-    unsigned long oldIndex = itsIndex;
-    if (Param(theIndex))
+    // Param(index) does not change the current parameter, the indexed one must be used
+    NFmiDataIdent* param = EditParam(theIndex);
+    if (param)
     {
-      Current()->SetActive(isActive);
-      Param(oldIndex);
+      param->SetActive(isActive);
       return true;
     }
     return false;
