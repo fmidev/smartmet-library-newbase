@@ -5828,18 +5828,15 @@ NFmiDataMatrix<float> NFmiFastQueryInfo::FlightRouteValues(
     bool localPoints = false;
     bool localTimes = false;
 
-    if (theLatlonPoints.size() != thePointTimes.size())
+    if (theLatlonPoints.size() != N)
     {
-      if (theLatlonPoints.size() == 1)
-      {
-        latlonPoints.resize(N, theLatlonPoints[0]);
-        localPoints = true;
-      }
-      else
-      {
-        pointTimes.resize(N, thePointTimes[0]);
-        localTimes = true;
-      }
+      latlonPoints.resize(N, theLatlonPoints[0]);
+      localPoints = true;
+    }
+    if (thePointTimes.size() != N)
+    {
+      pointTimes.resize(N, thePointTimes[0]);
+      localTimes = true;
     }
 
     const std::vector<NFmiPoint> &points = localPoints ? latlonPoints : theLatlonPoints;
@@ -5872,7 +5869,8 @@ NFmiDataMatrix<float> NFmiFastQueryInfo::FlightRouteValues(
     float tmpHeight = 0.F;
     for (unsigned int i = 0; i < values.NX(); i++)
     {
-      tmpHeight = theHeights[i];
+      // There may be only one height for all the points
+      tmpHeight = theHeights[theHeights.size() == 1 ? 0 : i];
       tmpValue = GetValueAtHeight(paramValues, heightValues, tmpHeight, i, interp, *this);
       values[i][0] = tmpValue;
     }
@@ -5995,18 +5993,15 @@ NFmiDataMatrix<float> NFmiFastQueryInfo::FlightRouteValuesLogP(
     bool localPoints = false;
     bool localTimes = false;
 
-    if (theLatlonPoints.size() != thePointTimes.size())
+    if (theLatlonPoints.size() != N)
     {
-      if (theLatlonPoints.size() == 1)
-      {
-        latlonPoints.resize(N, theLatlonPoints[0]);
-        localPoints = true;
-      }
-      else
-      {
-        pointTimes.resize(N, thePointTimes[0]);
-        localTimes = true;
-      }
+      latlonPoints.resize(N, theLatlonPoints[0]);
+      localPoints = true;
+    }
+    if (thePointTimes.size() != N)
+    {
+      pointTimes.resize(N, thePointTimes[0]);
+      localTimes = true;
     }
 
     const std::vector<NFmiPoint> &points = localPoints ? latlonPoints : theLatlonPoints;
@@ -6040,7 +6035,8 @@ NFmiDataMatrix<float> NFmiFastQueryInfo::FlightRouteValuesLogP(
     float tmpPressure = 0.F;
     for (unsigned int i = 0; i < values.NX(); i++)
     {
-      tmpPressure = thePressures[i];
+      // There may be only one pressure for all the points
+      tmpPressure = thePressures[thePressures.size() == 1 ? 0 : i];
       tmpValue = GetValueAtPressure(paramValues, pressureValues, tmpPressure, i, interp, paramId);
       values[i][0] = tmpValue;
     }

@@ -904,6 +904,68 @@ void masktype()
 {
   TEST_NOT_IMPLEMENTED();
 }
+// FlightRouteValues must accept one height or pressure for several points and times
+
+void flightroutevalues()
+{
+  using NFmiStringTools::Convert;
+
+  const std::vector<NFmiPoint> points{NFmiPoint(20, 60), NFmiPoint(21, 60), NFmiPoint(22, 61)};
+  const std::vector<NFmiMetTime> times(3, TestQueryData::Time(0));
+  const std::vector<float> expected{0, 10, 23};
+
+  {
+    auto data = TestQueryData::Create({kFmiTemperature}, 3, 3, 2, {50, 100, 200}, kFmiHeight);
+    NFmiFastQueryInfo info(data.get());
+    info.First();
+    fillcolumnsandrows(info);
+    info.First();
+
+    auto values = info.FlightRouteValues({100}, points, times);
+    if (values.NX() != 3 || values.NY() != 1)
+      TEST_FAILED("FlightRouteValues should return a 3x1 matrix for one height and 3 points");
+    for (std::size_t i = 0; i < 3; i++)
+      if (std::abs(values[i][0] - expected[i]) > 0.001)
+        TEST_FAILED("FlightRouteValues with one height: value " + Convert(i) + " should be " +
+                    Convert(expected[i]) + ", not " + Convert(values[i][0]));
+
+    // One point and time, several heights
+    values = info.FlightRouteValues({60, 100, 150}, {points[2]}, {times[0]});
+    if (values.NX() != 3 || values.NY() != 1)
+      TEST_FAILED("FlightRouteValues should return a 3x1 matrix for 3 heights and one point");
+    for (std::size_t i = 0; i < 3; i++)
+      if (std::abs(values[i][0] - 23) > 0.001)
+        TEST_FAILED("FlightRouteValues with one point: value " + Convert(i) +
+                    " should be 23, not " + Convert(values[i][0]));
+  }
+
+  {
+    auto data = TestQueryData::Create({kFmiTemperature}, 3, 3, 2, {1000, 850, 700});
+    NFmiFastQueryInfo info(data.get());
+    info.First();
+    fillcolumnsandrows(info);
+    info.First();
+
+    auto values = info.FlightRouteValuesLogP({850}, points, times);
+    if (values.NX() != 3 || values.NY() != 1)
+      TEST_FAILED("FlightRouteValuesLogP should return a 3x1 matrix for one pressure and 3 points");
+    for (std::size_t i = 0; i < 3; i++)
+      if (std::abs(values[i][0] - expected[i]) > 0.001)
+        TEST_FAILED("FlightRouteValuesLogP with one pressure: value " + Convert(i) +
+                    " should be " + Convert(expected[i]) + ", not " + Convert(values[i][0]));
+
+    values = info.FlightRouteValuesLogP({900, 850, 750}, {points[2]}, {times[0]});
+    if (values.NX() != 3 || values.NY() != 1)
+      TEST_FAILED("FlightRouteValuesLogP should return a 3x1 matrix for 3 pressures and one point");
+    for (std::size_t i = 0; i < 3; i++)
+      if (std::abs(values[i][0] - 23) > 0.001)
+        TEST_FAILED("FlightRouteValuesLogP with one point: value " + Convert(i) +
+                    " should be 23, not " + Convert(values[i][0]));
+  }
+
+  TEST_PASSED();
+}
+
 // ----------------------------------------------------------------------
 /*!
  * The actual test suite
@@ -949,6 +1011,7 @@ class tests : public tframe::tests
     TEST(interpolatedvalue);
     TEST(classid);
     TEST(infoversion);
+    TEST(flightroutevalues);
   }
 };
 
