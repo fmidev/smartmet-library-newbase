@@ -17,6 +17,7 @@
 #include "NFmiSaveBaseFactory.h"
 #include "NFmiStringTools.h"
 #include "NFmiTime.h"
+#include "TestQueryData.h"
 #include <regression/tframe.h>
 #include <cstdlib>
 #include <fstream>
@@ -419,6 +420,41 @@ void classid()
   TEST_PASSED();
 }
 
+// Assignment must not keep the coordinate cache of the old grid
+
+void assignment()
+{
+  auto data1 = TestQueryData::Create({kFmiTemperature}, 2, 2, 2);
+  auto data2 = TestQueryData::Create({kFmiTemperature}, 3, 3, 2);
+
+  // Without a cache in the source
+  {
+    NFmiQueryData q(*data1);
+    if (q.LatLonCache()->size() != 4)
+      TEST_FAILED("The coordinate cache of a 2x2 grid should have 4 points");
+
+    q = *data2;
+    auto cache = q.LatLonCache();
+    if (cache->size() != 9)
+      TEST_FAILED("The coordinate cache should have 9 points after assigning a 3x3 grid, not " +
+                  NFmiStringTools::Convert(cache->size()));
+    if (cache->back().Distance(NFmiPoint(22, 62)) > 1)
+      TEST_FAILED("The last cached coordinate should be 22,62 after assigning a 3x3 grid");
+  }
+
+  // With a cache in the source
+  {
+    NFmiQueryData q(*data1);
+    q.LatLonCache();
+    data2->LatLonCache();
+    q = *data2;
+    if (q.LatLonCache()->size() != 9)
+      TEST_FAILED("The coordinate cache should have 9 points after assigning cached 3x3 data");
+  }
+
+  TEST_PASSED();
+}
+
 // ----------------------------------------------------------------------
 /*!
  * The actual test suite
@@ -456,6 +492,7 @@ class tests : public tframe::tests
     TEST(usebinarystorage);
     TEST(isbinarystorageused);
     TEST(classid);
+    TEST(assignment);
   }
 };
 

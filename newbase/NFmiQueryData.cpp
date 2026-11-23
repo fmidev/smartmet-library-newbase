@@ -643,6 +643,9 @@ NFmiQueryData &NFmiQueryData::operator=(const NFmiQueryData &theQueryData)
       itsQueryInfo = new NFmiQueryInfo(*theQueryData.itsQueryInfo);
       itsRawData = new NFmiRawData(*theQueryData.itsRawData);
       itsFirst = theQueryData.itsFirst;
+      // The cached coordinates are those of the old grid
+      itsLatLonCache = theQueryData.itsLatLonCache;
+      itsLatLonCacheFlag = theQueryData.itsLatLonCacheFlag;
     }
 
     return *this;
