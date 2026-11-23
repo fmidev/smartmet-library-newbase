@@ -835,8 +835,9 @@ bool NFmiGridBase::InterpolateToGridPoint(double x_,
 {
   try
   {
-    // Testaa alueen, onko sisällä
-    if (x_ > itsXNumber - 1 || y_ > itsYNumber - 1)
+    // Testaa alueen, onko sisällä. A negative coordinate is outside too, except for a
+    // rounding error on the edge
+    if (x_ > itsXNumber - 1 || y_ > itsYNumber - 1 || x_ < -kFmiEps || y_ < -kFmiEps)
     {
       theValue = kFloatMissing;
       return false;

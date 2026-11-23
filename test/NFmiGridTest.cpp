@@ -103,6 +103,57 @@ void xytogrid()
 
 // ----------------------------------------------------------------------
 /*!
+ * \brief Interpolation must fail on all sides of the grid, not only in the east and north
+ */
+// ----------------------------------------------------------------------
+
+void interpolateoutside()
+{
+  using NFmiStringTools::Convert;
+
+  // A 10x10 grid with value = column + 10 * row
+  NFmiLatLonArea area(NFmiPoint(20, 60), NFmiPoint(29, 69));
+  NFmiGrid grid(&area, 10, 10);
+  std::vector<float> values(100);
+  for (int i = 0; i < 100; i++)
+    values[i] = static_cast<float>(i);
+  NFmiDataPool pool;
+  pool.Init(100, values.data());
+  if (!grid.Init(&pool))
+    TEST_FAILED("Failed to initialize the grid values");
+
+  double value = 0;
+
+  // Inside
+  if (!grid.InterpolateToGridPoint(2.5, 5.0, value) || std::abs(value - 52.5) > 1e-6)
+    TEST_FAILED("Value at 2.5,5 should be 52.5, not " + Convert(value));
+  if (!grid.InterpolateToGridPoint(0.0, 0.0, value) || std::abs(value - 0) > 1e-6)
+    TEST_FAILED("Value at 0,0 should be 0, not " + Convert(value));
+  if (!grid.InterpolateToGridPoint(9.0, 9.0, value) || std::abs(value - 99) > 1e-6)
+    TEST_FAILED("Value at 9,9 should be 99, not " + Convert(value));
+  // Rounding errors on the edge are accepted
+  if (!grid.InterpolateToGridPoint(-1e-9, 5.0, value) || std::abs(value - 50) > 1e-6)
+    TEST_FAILED("Value at -1e-9,5 should be 50, not " + Convert(value));
+
+  // Outside
+  if (grid.InterpolateToGridPoint(9.1, 5.0, value))
+    TEST_FAILED("Interpolation to 9.1,5 should fail in a grid of 10 columns");
+  if (grid.InterpolateToGridPoint(5.0, 9.1, value))
+    TEST_FAILED("Interpolation to 5,9.1 should fail in a grid of 10 rows");
+  if (grid.InterpolateToGridPoint(-0.9, 5.0, value))
+    TEST_FAILED("Interpolation to -0.9,5 should fail, got " + Convert(value));
+  if (value != kFloatMissing)
+    TEST_FAILED("Value at -0.9,5 should be missing, not " + Convert(value));
+  if (grid.InterpolateToGridPoint(5.0, -0.9, value))
+    TEST_FAILED("Interpolation to 5,-0.9 should fail, got " + Convert(value));
+  if (grid.InterpolateToLatLonPoint(NFmiPoint(19.5, 65), value))
+    TEST_FAILED("Interpolation to 19.5,65 west of the grid should fail, got " + Convert(value));
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+/*!
  * The actual test suite
  */
 // ----------------------------------------------------------------------
@@ -173,6 +224,7 @@ class tests : public tframe::tests
     TEST(datapooltextdata);
     TEST(gridtextdata);
     TEST(xytogrid);
+    TEST(interpolateoutside);
   }
 };
 
