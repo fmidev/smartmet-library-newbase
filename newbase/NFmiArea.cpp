@@ -283,6 +283,26 @@ NFmiArea *Create(const Fmi::SpatialReference &theSR)
       return new NFmiGdalArea("FMI", theSR, bl, tr);
   }
 }
+
+// ----------------------------------------------------------------------
+/*!
+ * \brief True if the area depends on which corners are its bottom left and top right corners
+ *
+ * Latlon areas calculate their scales and a geographic GDAL area its height from the corners
+ * as given, and a transverse mercator area prints them in its AreaStr.
+ */
+//----------------------------------------------------------------------
+
+bool UsesCornersAsGiven(const NFmiArea &theArea)
+{
+  if (dynamic_cast<const NFmiLatLonArea *>(&theArea) != nullptr)  // and rotated latlon
+    return true;
+  if (dynamic_cast<const NFmiTransverseMercatorArea *>(&theArea) != nullptr)
+    return true;
+  if (dynamic_cast<const NFmiGdalArea *>(&theArea) != nullptr)
+    return theArea.SpatialReference().isGeographic();
+  return false;
+}
 }  // namespace
 
 // ----------------------------------------------------------------------
@@ -691,6 +711,17 @@ NFmiArea* NFmiArea::CreateNewAreaByWorldRect(const NFmiRect& theWorldRect, bool 
     // the south west corner is the top left corner of the rectangle
     NFmiPoint newBottomLeftXY = theWorldRect.TopLeft();
     NFmiPoint newTopRightXY = theWorldRect.BottomRight();
+
+    // The other projected areas have always been created from the north west and south east
+    // corners instead. They build the same world rectangle from either pair of corners, but
+    // the corners are written to querydata as such, with about six significant digits, and
+    // some of the areas (lcc, GDAL) calculate the world rectangle from them when read back.
+    // Changing the pair of corners would move the area read from querydata by several metres.
+    if (!UsesCornersAsGiven(*this))
+    {
+      newBottomLeftXY = theWorldRect.BottomLeft();
+      newTopRightXY = theWorldRect.TopRight();
+    }
 
     NFmiPoint newBottomLeftLatLon = WorldXYToLatLon(newBottomLeftXY);
     NFmiPoint newTopRightLatLon = WorldXYToLatLon(newTopRightXY);

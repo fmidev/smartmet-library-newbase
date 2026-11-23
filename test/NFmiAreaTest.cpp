@@ -24,6 +24,7 @@
 #include <cmath>
 #include <iostream>
 #include <memory>
+#include <sstream>
 #include <string>
 
 using namespace std;
@@ -409,6 +410,143 @@ void createnewarea_rect()
 
 // ----------------------------------------------------------------------
 /*!
+ * \brief Projected areas created from a bounding box must be stored as they have always been
+ *
+ * The expected values have been produced with the code preceding the upside down fix for
+ * latlon areas. Querydata converted from GRIB is compared with older querydata, hence the
+ * corners written to the file and the area read back from them must not change.
+ */
+// ----------------------------------------------------------------------
+
+void createfrombbox_stored_corners()
+{
+  using NFmiStringTools::Convert;
+
+  struct Case
+  {
+    const char *name;
+    const char *proj;
+    double x, y, width, height;  // the bounding box in world coordinates
+    const char *classname;
+    const char *corner1;  // the corners as written to querydata
+    const char *corner2;
+    double left, top, right, bottom;  // the world rectangle of the area read from querydata
+  };
+
+  // clang-format off
+  const Case cases[] = {
+      // gribtoqd: lambert, CAPE-JKG_height_0_lcc_889_949_0_000.grib2
+      {"lcc",
+       "+type=crs +proj=lcc +lon_0=15 +lat_0=0 +lat_1=63 +lat_2=63 +R=6371220 +units=m +no_defs",
+       -1021894.9635632159, 7194435.9362338055, 2220000, 2370000,
+       "kNFmiLambertConformalConicArea", "-15.2465 71.8774", "32.1701 51.4312",
+       -1021894.9801, 7194435.9663, 1198105.0547, 9564438.7158},
+      // gribtoqd: polar_stereographic
+      {"stere",
+       "+proj=stere +lat_0=90 +lat_ts=60 +lon_0=20 +R=6371220 +units=m +no_defs",
+       -1389917.1951263982, -3873490.7759337248, 2220000, 2370000,
+       "kNFmiStereographicArea", "0.260589 51.8135", "48.9033 73.5603",
+       -1389918.8432, -3873495.3688, 830083.1421, -1503488.3425},
+      {"aeqd",
+       "+proj=aeqd +lat_0=60 +lon_0=20 +R=6371220 +units=m +no_defs",
+       -1000000, -1000000, 2000000, 2500000,
+       "NFmiEquiDistArea", "5.96087 50.0802", "49.0398 71.3948",
+       -999999.5533, -999997.2600, 1000001.8143, 1499997.3322},
+      // gribtoqd: lambert_azimuthal_equal_area
+      {"laea",
+       "+proj=laea +lat_0=60 +lon_0=20 +R=6371220 +units=m +no_defs",
+       -1000000, -1000000, 2000000, 2500000,
+       "kNFmiLambertEqualArea", "5.93834 50.0583", "49.1887 71.4217",
+       -999999.2200, -999995.9031, 1000002.1751, 1499995.4298},
+      // gribtoqd: mercator
+      {"merc",
+       "+proj=merc +R=6371220 +units=m +no_defs",
+       1000000, 6000000, 2000000, 2500000,
+       "NFmiMercatorArea", "8.99291 60.4881", "26.9787 47.3933",
+       1000000.4981, 5999994.6236, 2999998.1582, 8499990.8897},
+      {"ykj",
+       "+proj=tmerc +lat_0=0 +lon_0=27 +k=1 +x_0=3500000 +y_0=0 +ellps=intl "
+       "+towgs84=-96.0617,-82.4278,-121.7535,4.80107,0.34543,-1.37646,1.4964 +units=m +no_defs",
+       3100000, 6600000, 600000, 1100000,
+       "NFmiYKJArea", "19.9664 59.3234", "32.0739 69.3055",
+       3100000.0000, 6600000.0000, 3700000.0000, 7700000.0000},
+      // gribtoqd: albers
+      {"aea",
+       "+proj=aea +lat_1=50 +lat_2=70 +lat_0=60 +lon_0=20 +R=6371220 +units=m +no_defs",
+       -1000000, -1000000, 2000000, 2500000,
+       "kNFmiGdalArea", "-8.89574 71.4152", "34.1428 50.1479",
+       -1000001.3075, -1000005.1456, 999999.8373, 1499997.1346},
+      {"lcc wgs84",
+       "+proj=lcc +lat_1=63 +lat_2=63 +lat_0=63 +lon_0=15 +ellps=WGS84 +units=m +no_defs",
+       -1000000, -1000000, 2000000, 2500000,
+       "kNFmiGdalArea", "-18.2495 74.0005", "29.8316 53.0284",
+       -999998.1704, -999997.3642, 1000000.3919, 1500002.6290},
+      {"stere wgs84",
+       "+proj=stere +lat_0=90 +lat_ts=60 +lon_0=20 +ellps=WGS84 +units=m +no_defs",
+       -1389917.1951263982, -3873490.7759337248, 2220000, 2370000,
+       "kNFmiGdalArea", "-22.7521 70.5353", "32.0955 53.2519",
+       -1389916.8694, -3873495.2711, 830087.2329, -1503493.0419}};
+  // clang-format on
+
+  for (const auto &c : cases)
+  {
+    const std::string name = c.name;
+    std::unique_ptr<NFmiArea> area(
+        NFmiArea::CreateFromBBox(Fmi::SpatialReference(c.proj),
+                                 NFmiPoint(c.x, c.y),
+                                 NFmiPoint(c.x + c.width, c.y + c.height)));
+
+    if (area->ClassName() != std::string(c.classname))
+      TEST_FAILED(name + ": expected class " + c.classname + ", not " + area->ClassName());
+
+    // The area itself is not upside down
+    if (area->BottomLeftLatLon().Y() >= area->TopLeftLatLon().Y())
+      TEST_FAILED(name + ": the bottom left corner is north of the top left corner");
+    NFmiRect rect = area->WorldRect();
+    if (std::abs(rect.Left() - c.x) > 1e-3 || std::abs(rect.Top() - c.y) > 1e-3 ||
+        std::abs(rect.Width() - c.width) > 1e-3 || std::abs(rect.Height() - c.height) > 1e-3)
+      TEST_FAILED(name + ": the world rectangle is not the given bounding box");
+
+    // The corners written to querydata are on the third and fourth lines
+    std::stringstream file;
+    area->Write(file);
+    std::istringstream input(file.str());
+    std::string line, corner1, corner2;
+    std::getline(input, line);
+    std::getline(input, line);
+    std::getline(input, corner1);
+    std::getline(input, corner2);
+    if (corner1 != c.corner1 || corner2 != c.corner2)
+      TEST_FAILED(name + ": the stored corners should be '" + c.corner1 + "' and '" + c.corner2 +
+                  "', not '" + corner1 + "' and '" + corner2 + "'");
+
+    // The area read from querydata is calculated from the rounded corners
+    std::unique_ptr<NFmiArea> area2(area->Clone());
+    area2->Read(file);
+    rect = area2->WorldRect();
+    if (std::abs(rect.Left() - c.left) > 0.01 || std::abs(rect.Top() - c.top) > 0.01 ||
+        std::abs(rect.Right() - c.right) > 0.01 || std::abs(rect.Bottom() - c.bottom) > 0.01)
+      TEST_FAILED(name + ": the world rectangle read back should be " + Convert(c.left) + "," +
+                  Convert(c.top) + "," + Convert(c.right) + "," + Convert(c.bottom) + ", not " +
+                  Convert(rect.Left()) + "," + Convert(rect.Top()) + "," + Convert(rect.Right()) +
+                  "," + Convert(rect.Bottom()));
+  }
+
+  // A transverse mercator area prints its corners as they were given
+  {
+    std::unique_ptr<NFmiArea> area(NFmiArea::CreateFromBBox(Fmi::SpatialReference("EPSG:3067"),
+                                                            NFmiPoint(100000, 6600000),
+                                                            NFmiPoint(700000, 7700000)));
+    const std::string expected = "tmerc,27,0.9996,500000,0,6378137,298.257223563:19.95804559822";
+    if (area->AreaStr().compare(0, expected.size(), expected) != 0)
+      TEST_FAILED("tmerc: AreaStr should begin with " + expected + ", not be " + area->AreaStr());
+  }
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+/*!
  * The actual test suite
  */
 // ----------------------------------------------------------------------
@@ -424,6 +562,7 @@ class tests : public tframe::tests
     TEST(hashvalues);
     TEST(rotlatlon_pacific);
     TEST(createfrombbox);
+    TEST(createfrombbox_stored_corners);
     TEST(createnewarea_rect);
   }
 };
