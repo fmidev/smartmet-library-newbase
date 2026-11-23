@@ -339,7 +339,7 @@ void createfrombbox()
     NFmiPoint bl = rotate(area->BottomLeftLatLon(), pole);
     NFmiPoint tr = rotate(area->TopRightLatLon(), pole);
     if (std::abs(bl.X() + 5) > 1e-4 || std::abs(bl.Y() + 4) > 1e-4)
-      TEST_FAILED("rotated latlon: bottom left corner should be -5,-4 in rotated coordinates, not " +
+      TEST_FAILED("rotated latlon: bottom left corner should be -5,-4 when rotated, not " +
                   str(bl));
     if (std::abs(tr.X() - 6) > 1e-4 || std::abs(tr.Y() - 7) > 1e-4)
       TEST_FAILED("rotated latlon: top right corner should be 6,7 in rotated coordinates, not " +
