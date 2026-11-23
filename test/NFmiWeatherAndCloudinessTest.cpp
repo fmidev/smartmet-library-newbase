@@ -229,7 +229,7 @@ void high_clouds_v7()
                   str(high(weather)));
     NFmiWeatherAndCloudiness weather2(3500, 0, 5, 100, kFloatMissing, 0, 7.);
     if (high(weather2) != 100)
-      TEST_FAILED("Cloud symbol 3500 with total cloudiness 100% should give high clouds 100%, got " +
+      TEST_FAILED("Cloud symbol 3500 with total cloudiness 100% should give high clouds 100%: " +
                   str(high(weather2)));
   }
   {
