@@ -387,6 +387,7 @@ NFmiArea *NFmiRotatedLatLonArea::NewArea(const NFmiPoint &theBottomLeftLatLon,
                                        itsSouthernPole,
                                        TopLeft(),
                                        BottomRight(),
+                                       false,  // the corners are not rotated
                                        fixedPointData.fIsPacific);
     }
     return new NFmiRotatedLatLonArea(theBottomLeftLatLon,
@@ -394,6 +395,7 @@ NFmiArea *NFmiRotatedLatLonArea::NewArea(const NFmiPoint &theBottomLeftLatLon,
                                      itsSouthernPole,
                                      TopLeft(),
                                      BottomRight(),
+                                     false,  // the corners are not rotated
                                      PacificView());
   }
   catch (...)

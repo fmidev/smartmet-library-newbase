@@ -440,6 +440,7 @@ return_type create_rotated_latlon_area(const string &proj,
                                                    NFmiPoint(pole_lon, pole_lat),
                                                    c.corner1,
                                                    c.corner2,
+                                                   false,  // the corners are not rotated
                                                    c.usePacificView);
 
   // Invert the coordinates. Note that only the pole really matters in
@@ -450,7 +451,7 @@ return_type create_rotated_latlon_area(const string &proj,
   NFmiPoint tr = rot.ToRegLatLon(c.topright);
 
   return std::make_shared<NFmiRotatedLatLonArea>(
-      bl, tr, NFmiPoint(pole_lon, pole_lat), c.corner1, c.corner2, c.usePacificView);
+      bl, tr, NFmiPoint(pole_lon, pole_lat), c.corner1, c.corner2, false, c.usePacificView);
 }
 
 // ----------------------------------------------------------------------

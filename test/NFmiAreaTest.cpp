@@ -222,6 +222,60 @@ void hashvalues()
 
 // ----------------------------------------------------------------------
 /*!
+ * \brief A rotated latlon area over the date line is created from regular corners
+ */
+// ----------------------------------------------------------------------
+
+void rotlatlon_pacific()
+{
+  using NFmiStringTools::Convert;
+
+  const NFmiPoint pole(180, -30);
+  const NFmiPoint bl(170, 50);
+  const NFmiPoint tr(-170, 70);
+  const NFmiPoint mid(180, 60);
+
+  // The expected relative position of 180,60 from the rotated coordinates of the corners
+  NFmiPoint r1 = rotate(bl, pole);
+  NFmiPoint r2 = rotate(tr, pole);
+  NFmiPoint r3 = rotate(mid, pole);
+  NFmiPoint expected((r3.X() - r1.X()) / (r2.X() - r1.X()), (r2.Y() - r3.Y()) / (r2.Y() - r1.Y()));
+
+  auto check = [&](const NFmiArea &area, const std::string &name)
+  {
+    if (area.BottomLeftLatLon().Distance(bl) > 1)
+      TEST_FAILED("Bottom left corner of " + name + " should be 170,50, not " +
+                  Convert(area.BottomLeftLatLon().X()) + "," +
+                  Convert(area.BottomLeftLatLon().Y()));
+    NFmiPoint xy = area.ToXY(tr);
+    if (std::abs(xy.X() - 1) > 1e-6 || std::abs(xy.Y()) > 1e-6)
+      TEST_FAILED("Top right corner of " + name + " should be at 1,0, not at " + Convert(xy.X()) +
+                  "," + Convert(xy.Y()));
+    xy = area.ToXY(mid);
+    if (std::abs(xy.X() - expected.X()) > 1e-6 || std::abs(xy.Y() - expected.Y()) > 1e-6)
+      TEST_FAILED("180,60 should be at " + Convert(expected.X()) + "," + Convert(expected.Y()) +
+                  " in " + name + ", not at " + Convert(xy.X()) + "," + Convert(xy.Y()));
+  };
+
+  auto area = NFmiAreaFactory::Create("rotlatlon,-30,180:170,50,-170,70");
+  check(*area, "the area from the factory");
+
+  auto inverted = NFmiAreaFactory::Create("invrotlatlon,-30,180:" + Convert(r1.X()) + "," +
+                                          Convert(r1.Y()) + "," + Convert(r2.X()) + "," +
+                                          Convert(r2.Y()));
+  check(*inverted, "the area from rotated corners");
+
+  std::unique_ptr<NFmiArea> area2(area->NewArea(bl, tr));
+  check(*area2, "the area from NewArea");
+
+  std::unique_ptr<NFmiArea> area3(area->NewArea(bl, tr, false));
+  check(*area3, "the area from NewArea without the Pacific fix");
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+/*!
  * The actual test suite
  */
 // ----------------------------------------------------------------------
@@ -235,6 +289,7 @@ class tests : public tframe::tests
     TEST(azimuthal_centre);
     TEST(equidist_distance);
     TEST(hashvalues);
+    TEST(rotlatlon_pacific);
   }
 };
 
