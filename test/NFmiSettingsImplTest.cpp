@@ -63,6 +63,41 @@ void value(void)
 
 // ----------------------------------------------------------------------
 /*!
+ * \brief Recursive definitions must throw instead of looping forever
+ */
+// ----------------------------------------------------------------------
+
+void recursion()
+{
+  NFmiSettingsImpl::Instance().Clear();
+
+  NFmiSettingsImpl::Instance().Set("r1", "${r2}", false);
+  NFmiSettingsImpl::Instance().Set("r2", "${r1}", false);
+
+  try
+  {
+    NFmiSettingsImpl::Instance().Value("r1");
+    TEST_FAILED("Value(r1) should throw for r1 = ${r2}, r2 = ${r1}");
+  }
+  catch (...)
+  {
+  }
+
+  // A long chain of expansions is not a recursion
+  NFmiSettingsImpl::Instance().Set("c0", "x", false);
+  for (int i = 1; i <= 50; i++)
+    NFmiSettingsImpl::Instance().Set(
+        "c" + std::to_string(i), "${c" + std::to_string(i - 1) + "}", false);
+  if (NFmiSettingsImpl::Instance().Value("c50") != "x")
+    TEST_FAILED("Failed to expand a chain of 50 variables");
+
+  NFmiSettingsImpl::Instance().Clear();
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+/*!
  * \brief Test the read() method
  */
 // ----------------------------------------------------------------------
@@ -302,6 +337,7 @@ class tests : public tframe::tests
   {
     TEST(set);
     TEST(value);
+    TEST(recursion);
     TEST(read);
     TEST(save);
     TEST(tostring);

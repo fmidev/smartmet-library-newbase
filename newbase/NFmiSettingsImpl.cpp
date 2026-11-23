@@ -360,6 +360,7 @@ std::string expand(const std::string& value,
             BCP, "Cannot expand " + value + " since variable " + name + " has no value");
 
       ret.replace(pos1, pos2 + 1 - pos1, it->second);
+      ++expansions;
     }
 
     if (value.size() >= maxlength)
