@@ -1511,7 +1511,8 @@ void CleanFilePattern(const std::string &theFilePattern,
     throw Fmi::Exception(BCP,
                          "NFmiFileSystem::CleanFilePattern - directory doesn't exist: " + path);
   list<string> files = PatternFiles(theFilePattern);
-  std::map<time_t, std::string> fileMap;
+  // A multimap, since several files may have the same modification time
+  std::multimap<time_t, std::string> fileMap;
   for (auto& file : files)
   {
     string filename = path + '/' + file;

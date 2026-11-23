@@ -407,6 +407,53 @@ void copyfile()
 
 // ----------------------------------------------------------------------
 /*!
+ * \brief Test CleanFilePattern
+ */
+// ----------------------------------------------------------------------
+
+void cleanfilepattern()
+{
+  std::string dir = "/tmp/NFmiFileSystemTestCleanDir";
+  std::string cmd0 = "rm -rf " + dir;
+  system(cmd0.c_str());
+  system(("mkdir -p " + dir).c_str());
+
+  // Different modification times: the newest files are kept
+  for (int i = 1; i <= 5; i++)
+    system(("touch -d '2020-01-01 12:00:0" + std::to_string(i) + "' " + dir + "/x" +
+            std::to_string(i) + ".tmp")
+               .c_str());
+  system(("touch " + dir + "/other.txt").c_str());
+
+  std::list<std::string> deleted;
+  NFmiFileSystem::CleanFilePattern(dir + "/*.tmp", 2, &deleted);
+  if (deleted.size() != 3)
+    TEST_FAILED("Should have deleted 3 files with different times, not " +
+                NFmiStringTools::Convert(deleted.size()));
+  if (!NFmiFileSystem::FileExists(dir + "/x4.tmp") || !NFmiFileSystem::FileExists(dir + "/x5.tmp"))
+    TEST_FAILED("The two newest files x4.tmp and x5.tmp should have been kept");
+
+  // The same modification time for all files
+  for (int i = 1; i <= 5; i++)
+    system(("touch -d '2020-01-01 12:00:00' " + dir + "/x" + std::to_string(i) + ".tmp").c_str());
+
+  deleted.clear();
+  NFmiFileSystem::CleanFilePattern(dir + "/*.tmp", 2, &deleted);
+  if (deleted.size() != 3)
+    TEST_FAILED("Should have deleted 3 files with the same modification time, not " +
+                NFmiStringTools::Convert(deleted.size()));
+  if (NFmiFileSystem::PatternFiles(dir + "/*.tmp").size() != 2)
+    TEST_FAILED("Two tmp-files should be left");
+  if (!NFmiFileSystem::FileExists(dir + "/other.txt"))
+    TEST_FAILED("other.txt does not match the pattern and should have been kept");
+
+  system(cmd0.c_str());
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+/*!
  * \brief Test Directories
  */
 // ----------------------------------------------------------------------
@@ -520,6 +567,7 @@ class tests : public tframe::tests
     TEST(basename);
     TEST(patternfiles);
     TEST(copyfile);
+    TEST(cleanfilepattern);
     TEST(directories);
     TEST(findfile);
     TEST(compression_detection);
