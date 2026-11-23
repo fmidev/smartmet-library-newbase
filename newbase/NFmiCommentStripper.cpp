@@ -587,10 +587,14 @@ bool NFmiCommentStripper::StripNested(std::vector<unsigned long> theBeginPositio
     int level = 0;
     while (startFiltsInd != theBeginPositions.end() || endFiltsInd != theEndPositions.end())
     {
-      posStart = startFiltsInd == theBeginPositions.end() ? kShortMissing : *startFiltsInd;
-      posEnd = endFiltsInd == theEndPositions.end() ? kShortMissing : *endFiltsInd;
+      // The positions are compared only when both lists have positions left. A fixed number
+      // (kShortMissing) for an exhausted list fails for texts longer than that number.
+      const bool startsLeft = (startFiltsInd != theBeginPositions.end());
+      const bool endsLeft = (endFiltsInd != theEndPositions.end());
+      posStart = startsLeft ? *startFiltsInd : 0;
+      posEnd = endsLeft ? *endFiltsInd : 0;
 
-      if (posStart < posEnd)
+      if (startsLeft && (!endsLeft || posStart < posEnd))
       {
         level++;
         if (level == 1)

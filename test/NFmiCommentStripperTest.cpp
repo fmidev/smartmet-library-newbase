@@ -45,6 +45,34 @@ void nested()
  */
 // ----------------------------------------------------------------------
 
+void nested_long_text()
+{
+  NFmiCommentStripper stripper(false, false, true, true, false);
+
+  // The comment is after position 32700 (kShortMissing)
+  const std::string text(40000, 'x');
+
+  if (!stripper.Strip(text + "/* c */\n"))
+    TEST_FAILED("Failed to strip a comment after 40000 characters: " + stripper.GetMessage());
+  if (stripper.GetString() != text + "\n")
+    TEST_FAILED("Incorrect result for a comment after 40000 characters, size is " +
+                std::to_string(stripper.GetString().size()));
+
+  if (!stripper.Strip("/* a */" + text + "/* b /* c */ d */\n"))
+    TEST_FAILED("Failed to strip comments around 40000 characters: " + stripper.GetMessage());
+  if (stripper.GetString() != text + "\n")
+    TEST_FAILED("Incorrect result for comments around 40000 characters, size is " +
+                std::to_string(stripper.GetString().size()));
+
+  if (stripper.Strip(text + "/* c\n"))
+    TEST_FAILED("An unterminated comment after 40000 characters should fail");
+
+  if (stripper.Strip(text + " c */\n"))
+    TEST_FAILED("A comment end without a start after 40000 characters should fail");
+
+  TEST_PASSED();
+}
+
 // ----------------------------------------------------------------------
 
 // A replacement which contains the replaced text used to be replaced again forever
@@ -86,6 +114,7 @@ class tests : public tframe::tests
   void test(void)
   {
     TEST(nested);
+    TEST(nested_long_text);
     TEST(replace_containing_key);
   }
 };
