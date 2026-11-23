@@ -106,6 +106,9 @@ float NFmiDataModifierMaxMean::CalculationResult()
 
   if (itsWeightFactor == kFloatMissing && avg != kFloatMissing && max != kFloatMissing)
   {
+    // All values are equal. Without this all zeros would give 0/0 and a missing result.
+    if (avg == max)
+      return max;
     float weightFactor = avg / max;
     if (weightFactor < 0.4)
       return avg;

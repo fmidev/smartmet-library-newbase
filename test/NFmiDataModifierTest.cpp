@@ -11,6 +11,7 @@
 #include "NFmiDataModifierAvg.h"
 #include "NFmiDataModifierChange.h"
 #include "NFmiDataModifierMax.h"
+#include "NFmiDataModifierMaxMean.h"
 #include "NFmiDataModifierMedian.h"
 #include "NFmiDataModifierMin.h"
 #include "NFmiDataModifierMode.h"
@@ -164,6 +165,22 @@ void all_valid()
 
 // ----------------------------------------------------------------------
 
+void maxmean()
+{
+  NFmiDataModifierMaxMean maxmean;
+  // mean / max = 0.4 gives the mean of the mean and the maximum
+  check("maxmean", feed(maxmean, values), 7);
+  // mean / max = 1
+  check("maxmean of equal values", feed(maxmean, {2, 2, 2}), 2);
+  // 0 / 0 is not a number
+  check("maxmean of zeros", feed(maxmean, {0, 0, 0}), 0);
+  check("maxmean of nothing", feed(maxmean, {}), kFloatMissing);
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+
 class tests : public tframe::tests
 {
   const char* error_message_prefix() const override { return "\n\t"; }
@@ -176,6 +193,7 @@ class tests : public tframe::tests
     TEST(change);
     TEST(mode);
     TEST(all_valid);
+    TEST(maxmean);
   }
 };
 
