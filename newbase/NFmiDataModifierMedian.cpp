@@ -96,6 +96,7 @@ void NFmiDataModifierMedian::Calculate(NFmiQueryInfo* theQI)
 
 void NFmiDataModifierMedian::Clear()
 {
+  NFmiDataModifier::Clear();  // the number of missing values
   itsMedianArray.resize(0);
   fCalculationResultOk = false;
 }

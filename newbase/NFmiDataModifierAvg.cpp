@@ -85,6 +85,7 @@ void NFmiDataModifierAvg::Calculate(NFmiQueryInfo* theQI)
 
 void NFmiDataModifierAvg::Clear()
 {
+  NFmiDataModifier::Clear();  // the number of missing values
   itsCounter = 0;
   itsAverage = 0;
   fCalculationResultOk = false;

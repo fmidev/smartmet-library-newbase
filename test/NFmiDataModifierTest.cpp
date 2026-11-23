@@ -9,12 +9,15 @@
 #include "NFmiDataModifierAllValidAvg.h"
 #include "NFmiDataModifierAllValidSum.h"
 #include "NFmiDataModifierAvg.h"
+#include "NFmiDataModifierAvgAbs.h"
 #include "NFmiDataModifierChange.h"
 #include "NFmiDataModifierCombi.h"
 #include "NFmiDataModifierMax.h"
 #include "NFmiDataModifierMaxMean.h"
+#include "NFmiDataModifierMaxPlace.h"
 #include "NFmiDataModifierMedian.h"
 #include "NFmiDataModifierMin.h"
+#include "NFmiDataModifierMinPlace.h"
 #include "NFmiDataModifierMode.h"
 #include "NFmiDataModifierStandardDeviation.h"
 #include "NFmiDataModifierSum.h"
@@ -210,6 +213,66 @@ void combi_probability_without_values()
 
 // ----------------------------------------------------------------------
 
+// A modifier which does not allow missing values must work again after Clear()
+
+void clear_after_missing()
+{
+  NFmiDataModifierAllValidAvg allvalid;
+  check("all valid avg with missing", feed(allvalid, values_with_missing), kFloatMissing);
+  check("all valid avg reused", feed(allvalid, values), 4);
+
+  NFmiDataModifierAvg avg;
+  avg.SetMissingAllowed(false);
+  check("strict avg with missing", feed(avg, values_with_missing), kFloatMissing);
+  check("strict avg reused", feed(avg, values), 4);
+
+  NFmiDataModifierAvgAbs avgabs;
+  avgabs.SetMissingAllowed(false);
+  check("strict avgabs with missing", feed(avgabs, values_with_missing), kFloatMissing);
+  check("strict avgabs reused", feed(avgabs, values), 4);
+
+  NFmiDataModifierMax max;
+  max.SetMissingAllowed(false);
+  check("strict max with missing", feed(max, values_with_missing), kFloatMissing);
+  check("strict max reused", feed(max, values), 10);
+
+  NFmiDataModifierMin min;
+  min.SetMissingAllowed(false);
+  check("strict min with missing", feed(min, values_with_missing), kFloatMissing);
+  check("strict min reused", feed(min, values), 1);
+
+  NFmiDataModifierMedian median;
+  median.SetMissingAllowed(false);
+  check("strict median with missing", feed(median, values_with_missing), kFloatMissing);
+  check("strict median reused", feed(median, values), 3);
+
+  NFmiDataModifierMaxPlace maxplace;
+  maxplace.SetMissingAllowed(false);
+  maxplace.Clear();
+  for (float value : values_with_missing)
+    maxplace.Calculate(value, nullptr);
+  check("strict maxplace with missing", maxplace.CalculationResult(), kFloatMissing);
+  maxplace.Clear();
+  for (float value : values)
+    maxplace.Calculate(value, nullptr);
+  check("strict maxplace reused", maxplace.CalculationResult(), 10);
+
+  NFmiDataModifierMinPlace minplace;
+  minplace.SetMissingAllowed(false);
+  minplace.Clear();
+  for (float value : values_with_missing)
+    minplace.Calculate(value, nullptr);
+  check("strict minplace with missing", minplace.CalculationResult(), kFloatMissing);
+  minplace.Clear();
+  for (float value : values)
+    minplace.Calculate(value, nullptr);
+  check("strict minplace reused", minplace.CalculationResult(), 1);
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+
 class tests : public tframe::tests
 {
   const char* error_message_prefix() const override { return "\n\t"; }
@@ -224,6 +287,7 @@ class tests : public tframe::tests
     TEST(all_valid);
     TEST(maxmean);
     TEST(combi_probability_without_values);
+    TEST(clear_after_missing);
   }
 };
 

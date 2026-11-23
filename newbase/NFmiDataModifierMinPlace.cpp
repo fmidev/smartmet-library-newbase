@@ -46,6 +46,7 @@ void NFmiDataModifierMaxPlace::Calculate(float theValue)
 
 void NFmiDataModifierMinPlace::Clear()
 {
+  NFmiDataModifier::Clear();  // the number of missing values
   itsExtremeValue = 3.4E+38F;
 }
 // ----------------------------------------------------------------------
