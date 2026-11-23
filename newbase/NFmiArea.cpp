@@ -23,6 +23,7 @@
 #include "NFmiGdalArea.h"
 #include "NFmiGnomonicArea.h"
 #include "NFmiKKJArea.h"
+#include "NFmiLambertConformalConicArea.h"
 #include "NFmiLambertEqualArea.h"
 #include "NFmiLatLonArea.h"
 #include "NFmiMercatorArea.h"
@@ -32,6 +33,7 @@
 #include "NFmiRotatedLatLonArea.h"
 #include "NFmiStereographicArea.h"
 #include "NFmiTransverseMercatorArea.h"
+#include "NFmiWebMercatorArea.h"
 #include "NFmiYKJArea.h"
 #include <gis/CoordinateMatrix.h>
 #include <gis/CoordinateTransformation.h>
@@ -1015,6 +1017,12 @@ std::size_t NFmiArea::HashValueKludge() const
       return a->HashValue();
 
     if (const auto *a = dynamic_cast<const NFmiTransverseMercatorArea *>(this))
+      return a->HashValue();
+
+    if (const auto *a = dynamic_cast<const NFmiLambertConformalConicArea *>(this))
+      return a->HashValue();
+
+    if (const auto *a = dynamic_cast<const NFmiWebMercatorArea *>(this))
       return a->HashValue();
 
     // azimuthal is the base class

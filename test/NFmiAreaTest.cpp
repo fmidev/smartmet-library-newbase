@@ -12,6 +12,10 @@
 #include "NFmiStringTools.h"
 #include "NFmiEquidistArea.h"
 #include "NFmiStereographicArea.h"
+#include "NFmiGrid.h"
+#include "NFmiHPlaceDescriptor.h"
+#include "NFmiLambertConformalConicArea.h"
+#include "NFmiWebMercatorArea.h"
 #include <regression/tframe.h>
 #include <cmath>
 #include <iostream>
@@ -161,6 +165,63 @@ void equidist_distance()
 
 // ----------------------------------------------------------------------
 /*!
+ * \brief The hash value of an area or a grid through a base class must depend on the projection
+ */
+// ----------------------------------------------------------------------
+
+void hashvalues()
+{
+  {
+    NFmiLambertConformalConicArea a(NFmiPoint(5, 50), NFmiPoint(40, 70), 15, 63, 63, 63);
+    NFmiLambertConformalConicArea b(NFmiPoint(5, 50), NFmiPoint(40, 70), 20, 63, 63, 63);
+    NFmiLambertConformalConicArea c(NFmiPoint(0, 40), NFmiPoint(30, 60), 15, 63, 63, 63);
+    const NFmiArea *base = &a;
+    if (a.HashValue() == b.HashValue() || a.HashValue() == c.HashValue())
+      TEST_FAILED("Different LCC areas have the same hash value");
+    if (base->HashValueKludge() != a.HashValue())
+      TEST_FAILED("HashValueKludge does not dispatch to NFmiLambertConformalConicArea");
+
+    NFmiGrid ga(&a, 10, 10);
+    NFmiGrid gb(&b, 10, 10);
+    NFmiGrid gc(&c, 10, 10);
+    if (ga.HashValue() == gb.HashValue() || ga.HashValue() == gc.HashValue())
+      TEST_FAILED("Grids of different LCC areas have the same hash value");
+    if (ga.HashValue() != NFmiGrid(&a, 10, 10).HashValue())
+      TEST_FAILED("Equal grids of the same LCC area have different hash values");
+    if (ga.HashValue() == NFmiGrid(&a, 10, 11).HashValue())
+      TEST_FAILED("Grids of different sizes have the same hash value");
+
+    NFmiHPlaceDescriptor ha(ga);
+    NFmiHPlaceDescriptor hb(gb);
+    if (ha.HashValue() == hb.HashValue())
+      TEST_FAILED("Descriptors of grids of different LCC areas have the same hash value");
+  }
+
+  {
+    NFmiWebMercatorArea a(NFmiPoint(5, 50), NFmiPoint(40, 70));
+    NFmiWebMercatorArea b(NFmiPoint(0, 40), NFmiPoint(30, 60));
+    const NFmiArea *base = &a;
+    if (a.HashValue() == b.HashValue())
+      TEST_FAILED("Different web mercator areas have the same hash value");
+    if (base->HashValueKludge() != a.HashValue())
+      TEST_FAILED("HashValueKludge does not dispatch to NFmiWebMercatorArea");
+    if (NFmiGrid(&a, 10, 10).HashValue() == NFmiGrid(&b, 10, 10).HashValue())
+      TEST_FAILED("Grids of different web mercator areas have the same hash value");
+  }
+
+  // The grid hash was independent of the projection for all areas
+  {
+    auto a = NFmiAreaFactory::Create("stereographic,20,90,60:6,51.3,49,70.2");
+    auto b = NFmiAreaFactory::Create("stereographic,25,90,60:6,51.3,49,70.2");
+    if (NFmiGrid(a.get(), 10, 10).HashValue() == NFmiGrid(b.get(), 10, 10).HashValue())
+      TEST_FAILED("Grids of different stereographic areas have the same hash value");
+  }
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+/*!
  * The actual test suite
  */
 // ----------------------------------------------------------------------
@@ -173,6 +234,7 @@ class tests : public tframe::tests
     TEST(rotlatlon_truenorthazimuth);
     TEST(azimuthal_centre);
     TEST(equidist_distance);
+    TEST(hashvalues);
   }
 };
 

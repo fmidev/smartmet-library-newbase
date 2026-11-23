@@ -1122,7 +1122,8 @@ std::size_t NFmiGrid::HashValue() const
   {
     std::size_t hash = NFmiGridBase::HashValue();
     if (itsArea != nullptr)
-      Fmi::hash_combine(hash, itsArea->HashValue());
+      // NFmiArea::HashValue is not virtual, it would ignore the projection
+      Fmi::hash_combine(hash, itsArea->HashValueKludge());
 
     return hash;
   }
