@@ -7,6 +7,7 @@
 
 #include "NFmiFileSystem.h"
 #include "NFmiSettingsImpl.h"
+#include "NFmiStringTools.h"
 #include <regression/tframe.h>
 #include <fstream>
 #include <iostream>
@@ -329,6 +330,47 @@ void save()
 
 // ----------------------------------------------------------------------
 /*!
+ * Save() must change the variable itself, not the first text ending with its name
+ */
+// ----------------------------------------------------------------------
+
+void save_exact_name()
+{
+  using namespace std;
+
+  NFmiSettingsImpl::Instance().Clear();
+
+  const string conffile = "test3.conf";
+  {
+    ofstream out(conffile.c_str(), ios::out);
+    if (!out)
+      TEST_FAILED("Failed to open " + conffile + " for writing");
+    out << "beta = 5" << endl << "# a = 0" << endl << "  a = 1" << endl << "ab = 3" << endl;
+  }
+
+  if (!NFmiSettingsImpl::Instance().Read(conffile))
+    TEST_FAILED("Failed to read settings from " + conffile);
+
+  NFmiSettingsImpl::Instance().Set("a", "2", false);
+  NFmiSettingsImpl::Instance().Save();
+
+  string contents;
+  {
+    ifstream in(conffile.c_str());
+    contents = NFmiStringTools::ReadFile(in);
+  }
+  NFmiFileSystem::RemoveFile(conffile);
+  NFmiSettingsImpl::Instance().Clear();
+
+  const string expected = "beta = 5\n# a = 0\n  a = 2\nab = 3\n";
+  if (contents != expected)
+    TEST_FAILED("Saved file should be\n" + expected + "not\n" + contents);
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+/*!
  * Test NFmiSettingsImpl::ToString()
  */
 // ----------------------------------------------------------------------
@@ -377,6 +419,7 @@ class tests : public tframe::tests
     TEST(recursion);
     TEST(read);
     TEST(save);
+    TEST(save_exact_name);
     TEST(tostring);
   }
 };

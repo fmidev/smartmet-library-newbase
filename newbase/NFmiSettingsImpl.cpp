@@ -251,6 +251,16 @@ void replace_assignment(string& contents, const string& theVariableName, const s
       if (pos1 == string::npos)
         throw Fmi::Exception(BCP, "Unable to save new value for variable " + theVariableName);
 
+      // The name must be the first word on its line. Otherwise this is the end of a longer
+      // name (a in beta) or a commented assignment (# a = 0).
+      string::size_type linestart = contents.find_last_of('\n', pos1);
+      linestart = (linestart == string::npos ? 0 : linestart + 1);
+      if (contents.find_first_not_of(" \t", linestart) != pos1)
+      {
+        pos1++;
+        continue;
+      }
+
       pos1 += theVariableName.size();
       input.seekg(pos1);
 
