@@ -20,6 +20,7 @@
 #include "NFmiSaveBaseFactory.h"
 #include "NFmiStringTools.h"
 #include "NFmiTime.h"
+#include "TestQueryData.h"
 #include <regression/tframe.h>
 #include <cstdlib>
 #include <iostream>
@@ -773,6 +774,67 @@ void multifile_grid_interpolation()
   TEST_PASSED();
 }
 
+// Time() must be the time of the selected file, as ValidTime() is
+
+void multifile_time()
+{
+  using NFmiStringTools::Convert;
+
+  // Older data with three times and newer data with one later time
+  auto data1 = TestQueryData::Create({kFmiTemperature}, 2, 2, 3);
+  auto data2 = TestQueryData::Create({kFmiTemperature}, 2, 2, 1, {}, kFmiPressureLevel, false, 180);
+
+  std::vector<std::shared_ptr<NFmiFastQueryInfo> > infos;
+  infos.push_back(std::make_shared<NFmiFastQueryInfo>(data1.get()));
+  infos.push_back(std::make_shared<NFmiFastQueryInfo>(data2.get()));
+
+  // Value is 10 * the hour
+  for (auto &info : infos)
+  {
+    info->First();
+    for (info->ResetTime(); info->NextTime();)
+      for (info->ResetLocation(); info->NextLocation();)
+        info->FloatValue(10.0F * info->ValidTime().GetHour());
+    info->First();
+  }
+
+  NFmiMultiQueryInfo mqi(infos);
+  mqi.First();
+
+  int n = 0;
+  for (mqi.ResetTime(); mqi.NextTime(); ++n)
+  {
+    NFmiMetTime expected = TestQueryData::Time(60 * n);
+    if (mqi.ValidTime() != expected)
+      TEST_FAILED("ValidTime() of time " + Convert(n) + " should be " +
+                  expected.ToStr(kYYYYMMDDHHMM).CharPtr() + ", not " +
+                  mqi.ValidTime().ToStr(kYYYYMMDDHHMM).CharPtr());
+    if (mqi.Time() != expected)
+      TEST_FAILED("Time() of time " + Convert(n) + " should be " +
+                  expected.ToStr(kYYYYMMDDHHMM).CharPtr() + ", not " +
+                  mqi.Time().ToStr(kYYYYMMDDHHMM).CharPtr());
+  }
+  if (n != 4)
+    TEST_FAILED("Expected 4 times, got " + Convert(n));
+
+  // Time interpolation of a grid inside the older data and between the two datas
+  mqi.First();
+  auto values = mqi.Values(TestQueryData::Time(90));
+  if (values.NX() != 2 || values.NY() != 2)
+    TEST_FAILED("Values(13:30) returned a matrix of the wrong size");
+  if (std::abs(values[1][1] - 135) > 0.001)
+    TEST_FAILED("Values(13:30) should be 135, not " + Convert(values[1][1]));
+
+  mqi.First();
+  values = mqi.Values(TestQueryData::Time(150));
+  if (values.NX() != 2 || values.NY() != 2)
+    TEST_FAILED("Values(14:30) returned a matrix of the wrong size");
+  if (std::abs(values[1][1] - 145) > 0.001)
+    TEST_FAILED("Values(14:30) should be 145, not " + Convert(values[1][1]));
+
+  TEST_PASSED();
+}
+
 // ----------------------------------------------------------------------
 /*!
  * The actual test suite
@@ -807,6 +869,7 @@ class tests : public tframe::tests
     TEST(multifile_non_overlapping);
     TEST(multifile_overlapping);
     TEST(multifile_grid_interpolation);
+    TEST(multifile_time);
   }
 };
 

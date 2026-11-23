@@ -388,6 +388,30 @@ const NFmiMetTime &NFmiMultiQueryInfo::ValidTime() const
 
 // ----------------------------------------------------------------------
 /*!
+ * \brief Return the current time
+ *
+ * The time index of the base class is an index into the selected data,
+ * it cannot be used with the time descriptor of the reference data.
+ */
+// ----------------------------------------------------------------------
+
+const NFmiMetTime &NFmiMultiQueryInfo::Time() const
+{
+  try
+  {
+    if (itsMultiTimeIndex < itsMultiIndexes.size())
+      return itsMultiIndexes[itsMultiTimeIndex].valid_time;
+
+    return itsDummyTime;
+  }
+  catch (...)
+  {
+    throw Fmi::Exception::Trace(BCP, "Operation failed!");
+  }
+}
+
+// ----------------------------------------------------------------------
+/*!
  * \brief Reset time iterator
  */
 // ----------------------------------------------------------------------

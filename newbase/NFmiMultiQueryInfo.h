@@ -108,6 +108,7 @@ class NFmiMultiQueryInfo : public NFmiFastQueryInfo
   const NFmiMetTime& OriginTime() const override;  // we may have multiple origin times
 
   const NFmiMetTime& ValidTime() const override;
+  const NFmiMetTime& Time() const override;
   bool Time(const NFmiMetTime& theTime) override;
 
   void ResetTime() override;
