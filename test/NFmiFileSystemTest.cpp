@@ -363,6 +363,41 @@ void patternfiles()
 
 // ----------------------------------------------------------------------
 /*!
+ * \brief Test CopyFile
+ */
+// ----------------------------------------------------------------------
+
+void copyfile()
+{
+  std::string dir = "/tmp/NFmiFileSystemTestCopyDir";
+  std::string cmd0 = "rm -rf " + dir;
+  system(cmd0.c_str());
+  system(("mkdir -p " + dir).c_str());
+  system(("echo hello > " + dir + "/hello.txt").c_str());
+  system(("touch " + dir + "/empty.txt").c_str());
+
+  if (!NFmiFileSystem::CopyFile(dir + "/hello.txt", dir + "/hello2.txt"))
+    TEST_FAILED("Failed to copy hello.txt");
+  if (NFmiFileSystem::FileSize(dir + "/hello2.txt") != 6)
+    TEST_FAILED("The size of the copy of hello.txt should be 6");
+
+  if (!NFmiFileSystem::CopyFile(dir + "/empty.txt", dir + "/empty2.txt"))
+    TEST_FAILED("Failed to copy an empty file");
+  if (!NFmiFileSystem::FileExists(dir + "/empty2.txt"))
+    TEST_FAILED("The copy of an empty file does not exist");
+  if (!NFmiFileSystem::FileEmpty(dir + "/empty2.txt"))
+    TEST_FAILED("The copy of an empty file should be empty");
+
+  if (NFmiFileSystem::CopyFile(dir + "/nosuchfile.txt", dir + "/nosuchfile2.txt"))
+    TEST_FAILED("Copying a file which does not exist should fail");
+
+  system(cmd0.c_str());
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+/*!
  * \brief Test Directories
  */
 // ----------------------------------------------------------------------
@@ -475,6 +510,7 @@ class tests : public tframe::tests
     TEST(dirname);
     TEST(basename);
     TEST(patternfiles);
+    TEST(copyfile);
     TEST(directories);
     TEST(findfile);
     TEST(compression_detection);

@@ -1285,6 +1285,9 @@ bool CopyFile(const std::string &theSrcFileName, const std::string &theDstFileNa
     ofstream out(theDstFileName.c_str(), std::ios::binary | std::ios::out);
     if (in && out)
     {
+      // An empty file: inserting nothing from a stream buffer sets the fail bit of the output
+      if (in.peek() == std::ifstream::traits_type::eof())
+        return (!in.bad()) && (!out.fail());
       out << in.rdbuf();
       return (!out.fail()) && (!in.fail());
     }
