@@ -3549,7 +3549,8 @@ float NFmiInfoAreaMaskVertConditionalFunc::DoFindConditionalFunction(
       auto findValueHeightFunction = [&]()
       {
         float value = CalcCachedInterpolation(itsInfo, theLocationCache, &itsTimeCache);
-        if (CheckProbabilityCondition(value))
+        // a missing value (32700) is not a value over the limit
+        if (value != kFloatMissing && CheckProbabilityCondition(value))
         {
           iterationBreakingData.value = GetLevelHeightValue(theLocationCache);
           iterationBreakingData.stopIteration = true;

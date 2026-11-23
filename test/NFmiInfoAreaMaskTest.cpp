@@ -131,6 +131,36 @@ void vertical_find_height_between()
 
 // ----------------------------------------------------------------------
 
+void vertical_find_height_missing()
+{
+  // The lowest level is missing: a missing value does not satisfy any condition
+  auto data = profiledata(true);
+
+  double value = vertp_findh(*data, NFmiAreaMask::ProbOver, {1000, 300, -30});
+  if (value != 850)
+    TEST_FAILED("vertp_findh_over(T,1000,300,-30) should be 850 when 1000 is missing, not " +
+                str(value));
+
+  value = vertp_findh(*data, NFmiAreaMask::ProbOverEq, {1000, 300, -10});
+  if (value != 850)
+    TEST_FAILED("vertp_findh_overeq(T,1000,300,-10) should be 850 when 1000 is missing, not " +
+                str(value));
+
+  value = vertp_findh(*data, NFmiAreaMask::ProbOver, {1000, 300, 0});
+  if (value != kFloatMissing)
+    TEST_FAILED("vertp_findh_over(T,1000,300,0) should be missing when 1000 is missing, not " +
+                str(value));
+
+  value = vertp_findh(*data, NFmiAreaMask::ProbUnder, {1000, 300, -5});
+  if (value != 700)
+    TEST_FAILED("vertp_findh_under(T,1000,300,-5) should be 700 when 1000 is missing, not " +
+                str(value));
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+
 class tests : public tframe::tests
 {
   const char* error_message_prefix() const override { return "\n\t"; }
@@ -138,6 +168,7 @@ class tests : public tframe::tests
   {
     TEST(vertical_find_height);
     TEST(vertical_find_height_between);
+    TEST(vertical_find_height_missing);
   }
 };
 
