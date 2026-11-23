@@ -145,6 +145,11 @@ NFmiParamBag::NFmiParamBag(const NFmiParamBag& theBag)
         // codechecker_intentional [optin.cplusplus.VirtualCall] intended in construction
         Reset();
     }
+    // The used sub parameter must be the one in this bag, not the one in the copied bag
+    itsUsedSubParam = nullptr;
+    if (theBag.itsUsedSubParam && itsIndex >= 0 && itsIndex < long(GetSize()) &&
+        itsParamsVector[itsIndex].HasDataParams())
+      itsUsedSubParam = &itsParamsVector[itsIndex].CurrentDataParam();
   }
   catch (...)
   {
@@ -174,6 +179,11 @@ NFmiParamBag& NFmiParamBag::operator=(const NFmiParamBag& theBag)
       itsParamsVector.resize(itsSize);
       itsParamsVector = theBag.itsParamsVector;
       fIsSubParamUsed = theBag.fIsSubParamUsed;
+      // The used sub parameter must be the one in this bag, not the one in the copied bag
+      itsUsedSubParam = nullptr;
+      if (theBag.itsUsedSubParam && itsIndex >= 0 && itsIndex < long(GetSize()) &&
+          itsParamsVector[itsIndex].HasDataParams())
+        itsUsedSubParam = &itsParamsVector[itsIndex].CurrentDataParam();
     }
     return *this;
   }
