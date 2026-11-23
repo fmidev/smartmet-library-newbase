@@ -124,7 +124,9 @@ NFmiMetTime NFmiMetTime::now()
   try
   {
     NFmiTime wallClock;
-    NFmiMetTime timeStamp(wallClock.UTCTime());
+    // A one minute step: the default 60 minute step would round minutes 30...59 to the next hour
+    NFmiMetTime timeStamp(wallClock.UTCTime(), 1);
+    timeStamp.SetTimeStep(60, false);
     timeStamp.SetMin(wallClock.GetMin());
     timeStamp.SetSec(wallClock.GetSec());
     return timeStamp;

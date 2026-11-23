@@ -12,6 +12,7 @@
 #include <macgyver/DateTime.h>
 #include <macgyver/LocalDateTime.h>
 #include <regression/tframe.h>
+#include <ctime>
 #include <iostream>
 #include <string>
 
@@ -158,6 +159,31 @@ void previousmettime_months()
 }
 
 // ----------------------------------------------------------------------
+
+void now()
+{
+  // The same steps with a fixed time: constructing from 12:45:10 must not move the hour
+  // when the time step is one minute (the default 60 minute step rounds to 13:00)
+  NFmiTime fixed(2024, 1, 1, 12, 45, 10);
+  NFmiMetTime rounded(fixed, 1);
+  if (rounded.GetHour() != 12 || rounded.GetMin() != 45)
+    TEST_FAILED("A one minute time step must not change 12:45");
+
+  // The wall clock: was one hour ahead when the minute is 30...59
+  std::time_t before = std::time(nullptr);
+  NFmiMetTime t = NFmiMetTime::now();
+  std::time_t after = std::time(nullptr);
+  std::time_t epoch = t.EpochTime();
+  if (epoch < before - 1 || epoch > after + 1)
+    TEST_FAILED("now() is " + std::string(t.ToStr(kYYYYMMDDHHMMSS).CharPtr()) + " UTC, which is " +
+                std::to_string(epoch - before) + " seconds from the system clock");
+  if (t.GetTimeStep() != 60)
+    TEST_FAILED("now() must keep the default time step of 60 minutes");
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
 /*!
  * The actual test suite
  */
@@ -173,6 +199,7 @@ class tests : public tframe::tests
     TEST(construct_from_ptime);
     TEST(construct_from_local_date_time);
     TEST(previousmettime_months);
+    TEST(now);
   }
 };
 
