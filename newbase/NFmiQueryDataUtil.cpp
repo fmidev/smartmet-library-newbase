@@ -3244,6 +3244,11 @@ struct CombinedSource
 // Source parameters needed for building weatherandcloudiness
 struct WeatherSources
 {
+  WeatherSource weatherSymbol1;
+  WeatherSource weatherSymbol2;
+  WeatherSource cloudSymbol;
+  WeatherSource fogSymbol;
+  WeatherSource totalClouds;
   WeatherSource temperature;
   WeatherSource precipitationRate;
   WeatherSource precipitation1h;
@@ -3305,6 +3310,11 @@ WeatherSources GetWeatherSources(NFmiFastQueryInfo &theSourceInfo)
 {
   WeatherSources sources;
   auto &combined = sources.combined;
+  sources.weatherSymbol1 = GetWeatherSource(theSourceInfo, kFmiWeatherSymbol1, combined);
+  sources.weatherSymbol2 = GetWeatherSource(theSourceInfo, kFmiWeatherSymbol2, combined);
+  sources.cloudSymbol = GetWeatherSource(theSourceInfo, kFmiCloudSymbol, combined);
+  sources.fogSymbol = GetWeatherSource(theSourceInfo, kFmiFogSymbol, combined);
+  sources.totalClouds = GetWeatherSource(theSourceInfo, kFmiTotalCloudCover, combined);
   sources.temperature = GetWeatherSource(theSourceInfo, kFmiTemperature, combined);
 
   sources.precipitationRate = GetWeatherSource(theSourceInfo, kFmiPrecipitationRate, combined);
@@ -3344,14 +3354,14 @@ float ReadSource(NFmiFastQueryInfo &theSourceInfo, const WeatherSource &source)
 }
 
 // Read the weather symbol, using kFmiWeatherSymbol2 if kFmiWeatherSymbol1 is missing
-float ReadHSade(NFmiFastQueryInfo &theSourceInfo)
+float ReadHSade(NFmiFastQueryInfo &theSourceInfo, const WeatherSources &sources)
 {
   float hSade = kFloatMissing;
-  if (theSourceInfo.Param(kFmiWeatherSymbol1))
+  if (sources.weatherSymbol1.found)
   {
-    hSade = theSourceInfo.FloatValue();
-    if (hSade == kFloatMissing && theSourceInfo.Param(kFmiWeatherSymbol2))
-      hSade = theSourceInfo.FloatValue();
+    hSade = ReadSource(theSourceInfo, sources.weatherSymbol1);
+    if (hSade == kFloatMissing && sources.weatherSymbol2.found)
+      hSade = ReadSource(theSourceInfo, sources.weatherSymbol2);
   }
   return hSade;
 }
@@ -3438,18 +3448,18 @@ NFmiWeatherAndCloudiness MakeWeatherAtCurrentPoint(NFmiFastQueryInfo &theSourceI
 {
   UnpackCombinedSources(theSourceInfo, sources);
 
-  float hSade = ReadHSade(theSourceInfo);
+  float hSade = ReadHSade(theSourceInfo, sources);
   float precipitation = ReadPrecipitation(theSourceInfo, sources);
   thePrecipitation = precipitation;
 
-  if (theSourceInfo.Param(kFmiCloudSymbol))
-    state.clouds = theSourceInfo.FloatValue();
-  if (theSourceInfo.Param(kFmiFogSymbol))
-    state.fog = theSourceInfo.FloatValue();
-  if (theSourceInfo.Param(kFmiTotalCloudCover))
-    state.totalClouds = theSourceInfo.FloatValue();
-  if (theSourceInfo.Param(kFmiTemperature))
-    state.temperature = theSourceInfo.FloatValue();
+  if (sources.cloudSymbol.found)
+    state.clouds = ReadSource(theSourceInfo, sources.cloudSymbol);
+  if (sources.fogSymbol.found)
+    state.fog = ReadSource(theSourceInfo, sources.fogSymbol);
+  if (sources.totalClouds.found)
+    state.totalClouds = ReadSource(theSourceInfo, sources.totalClouds);
+  if (sources.temperature.found)
+    state.temperature = ReadSource(theSourceInfo, sources.temperature);
 
   bool doHSade1Fix = (hSade == kFloatMissing && precipitation != kFloatMissing);
   bool doHSade1ZeroOnRainFix = (hSade == 0 && precipitation > 0);
