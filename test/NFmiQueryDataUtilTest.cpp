@@ -189,6 +189,48 @@ std::unique_ptr<NFmiQueryData> separate_data()
   return data;
 }
 
+// Querydata with a combined weather parameter which has also the precipitation form, the fog
+// intensity and the probability of thunder, and a separate precipitation form parameter which
+// is available at every second point only.
+
+std::unique_ptr<NFmiQueryData> optional_data()
+{
+  NFmiParamBag pbag;
+  pbag.Add(plain_param(kFmiTemperature));
+  pbag.Add(plain_param(kFmiHumidity));
+  pbag.Add(plain_param(kFmiPotentialPrecipitationForm));
+  NFmiWeatherAndCloudiness tmp(7.);
+  std::unique_ptr<NFmiDataIdent> weatherparam(tmp.CreateParam(NFmiProducer()));
+  pbag.Add(*weatherparam);
+
+  auto data = create(pbag);
+  NFmiFastQueryInfo info(data.get());
+  fill_plain(info, kFmiTemperature, 10);
+  fill_plain(info, kFmiHumidity, 80);
+
+  for (info.ResetTime(); info.NextTime();)
+    for (info.ResetLocation(); info.NextLocation();)
+    {
+      const auto& v = values_at(info.TimeIndex(), info.LocationIndex());
+      unsigned long loc = info.LocationIndex();
+      info.Param(kFmiPotentialPrecipitationForm);
+      info.FloatValue(loc % 2 == 0 ? 2 : kFloatMissing);
+
+      info.Param(kFmiWeatherAndCloudiness);
+      NFmiWeatherAndCloudiness weather(7.);
+      if (v.n != kFloatMissing)
+      {
+        weather.SubValue(v.n, kFmiTotalCloudCover);
+        weather.SubValue(v.rr, kFmiPrecipitation1h);
+        weather.SubValue(3, kFmiPrecipitationForm);
+        weather.SubValue(loc % 3, kFmiFogIntensity);
+        weather.SubValue(10 * (loc % 10), kFmiProbabilityThunderstorm);
+      }
+      info.FloatValue(weather.TransformedFloatValue());
+    }
+  return data;
+}
+
 // Build the weather parameter the way "qdversionchange -t 0 -a 7" does
 
 std::unique_ptr<NFmiQueryData> make_weather(NFmiQueryData& theData)
@@ -206,6 +248,35 @@ std::unique_ptr<NFmiQueryData> make_weather(NFmiQueryData& theData)
                                                                              doTotalWind,
                                                                              doWeatherAndCloudiness,
                                                                              kFmiHourlyMaximumGust,
+                                                                             allowLessParams,
+                                                                             maxThreads,
+                                                                             doAccuratePrecip));
+}
+
+// The same with parameters for the precipitation form, the fog intensity and the probability of
+// thunder as with the options -f, -F and -P of qdversionchange
+
+std::unique_ptr<NFmiQueryData> make_weather(NFmiQueryData& theData,
+                                            const std::vector<int>& thePrecipFormParams,
+                                            const std::vector<int>& theFogParams,
+                                            const std::vector<int>& thePotParams)
+{
+  NFmiFastQueryInfo info(&theData);
+  const bool keepCloudSymbol = false;
+  const bool doTotalWind = false;
+  const bool doWeatherAndCloudiness = true;
+  const bool allowLessParams = true;
+  const int maxThreads = 1;
+  const bool doAccuratePrecip = false;
+  return std::unique_ptr<NFmiQueryData>(NFmiQueryDataUtil::MakeCombineParams(info,
+                                                                             7.,
+                                                                             keepCloudSymbol,
+                                                                             doTotalWind,
+                                                                             doWeatherAndCloudiness,
+                                                                             kFmiHourlyMaximumGust,
+                                                                             thePrecipFormParams,
+                                                                             theFogParams,
+                                                                             thePotParams,
                                                                              allowLessParams,
                                                                              maxThreads,
                                                                              doAccuratePrecip));
@@ -351,6 +422,72 @@ void combine_sub_params_without_temperature()
 
 // ----------------------------------------------------------------------
 
+// The parameters given for the precipitation form, the fog intensity and the probability of
+// thunder are sub parameters of a combined parameter. A negative id means the parameter is kept
+// in the result, the value is used all the same.
+
+void combine_optional_sub_params()
+{
+  auto data = optional_data();
+  auto result = make_weather(
+      *data, {kFmiPrecipitationForm}, {-kFmiFogIntensity}, {kFmiProbabilityThunderstorm});
+  if (!result)
+    TEST_FAILED("No result");
+
+  std::string msg = check_param(*result, *data, kFmiPrecipitationForm, "PrecipitationForm");
+  if (msg.empty())
+    msg = check_param(*result, *data, kFmiFogIntensity, "FogIntensity");
+  if (msg.empty())
+    msg = check_param(*result, *data, kFmiProbabilityThunderstorm, "ProbabilityThunderstorm");
+  if (msg.empty())
+    msg = check_param(*result, *data, kFmiPrecipitation1h, "Precipitation1h");
+  if (!msg.empty())
+    TEST_FAILED(msg);
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+
+// The first parameter which has a value is used. A parameter which is not in the data is
+// skipped, and so is a missing value.
+
+void combine_optional_priority()
+{
+  auto data = optional_data();
+  auto result =
+      make_weather(*data,
+                   {kFmiPrecipitationForm2, kFmiPotentialPrecipitationForm, kFmiPrecipitationForm},
+                   {},
+                   {});
+  if (!result)
+    TEST_FAILED("No result");
+
+  NFmiFastQueryInfo info(result.get());
+  NFmiFastQueryInfo srcinfo(data.get());
+  if (!info.Param(kFmiPrecipitationForm) || !srcinfo.Param(kFmiPrecipitationForm))
+    TEST_FAILED("No precipitation form");
+  for (info.ResetTime(), srcinfo.ResetTime(); info.NextTime() && srcinfo.NextTime();)
+    for (info.ResetLocation(), srcinfo.ResetLocation();
+         info.NextLocation() && srcinfo.NextLocation();)
+    {
+      // 2 from the separate parameter at every second point, otherwise from the sub parameter
+      // Without precipitation there is no form to check
+      float rr = values_at(info.TimeIndex(), info.LocationIndex()).rr;
+      if (rr == kFloatMissing || rr <= 0)
+        continue;
+      float expected = (info.LocationIndex() % 2 == 0 ? 2 : srcinfo.FloatValue());
+      if (expected == kFloatMissing)
+        TEST_FAILED("Invalid test data: no precipitation form");
+      if (info.FloatValue() != expected)
+        TEST_FAILED("PrecipitationForm at time " + std::to_string(info.TimeIndex()) + " location " +
+                    std::to_string(info.LocationIndex()) + " should be " + str(expected) +
+                    ", got " + str(info.FloatValue()));
+    }
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+
 class tests : public tframe::tests
 {
   const char* error_message_prefix() const override { return "\n\t"; }
@@ -359,6 +496,8 @@ class tests : public tframe::tests
     TEST(combine_separate_params);
     TEST(combine_sub_params);
     TEST(combine_sub_params_without_temperature);
+    TEST(combine_optional_sub_params);
+    TEST(combine_optional_priority);
   }
 };
 

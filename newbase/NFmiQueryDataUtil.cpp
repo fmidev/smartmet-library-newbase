@@ -3175,52 +3175,6 @@ void WeatherAndCloudinessFromHessaa(NFmiFastQueryInfo &theSourceInfo,
   }
 }
 
-void SetSubParamValue(NFmiFastQueryInfo &theSourceInfo,
-                             NFmiWeatherAndCloudiness &theWeather,
-                             const std::vector<unsigned long> &theParamIndexVector,
-                             FmiParameterName wantedSubParam)
-{
-  try
-  {
-    float subParamValue = kFloatMissing;
-    for (unsigned long i : theParamIndexVector)
-    {
-      theSourceInfo.ParamIndex(i);  // asetetaan hetkeksi precipForm parametri päälle
-      if (theSourceInfo.FloatValue() != kFloatMissing)
-      {
-        subParamValue = theSourceInfo.FloatValue();
-        break;
-      }
-    }
-
-    if (subParamValue != kFloatMissing)
-      theWeather.SubValue(subParamValue, wantedSubParam);
-  }
-  catch (...)
-  {
-    throw Fmi::Exception::Trace(BCP, "Operation failed!");
-  }
-}
-
-std::vector<unsigned long> GetParamIndexVector(NFmiFastQueryInfo &theSourceInfo,
-                                                      const std::vector<int> &theParamIds)
-{
-  try
-  {
-    std::vector<unsigned long> paramIndexVector;
-    for (int theParamId : theParamIds)
-    {
-      theSourceInfo.Param(static_cast<FmiParameterName>(std::abs(theParamId)));
-      paramIndexVector.push_back(theSourceInfo.ParamIndex());
-    }
-    return paramIndexVector;
-  }
-  catch (...)
-  {
-    throw Fmi::Exception::Trace(BCP, "Operation failed!");
-  }
-}
-
 // A source parameter needed for building weatherandcloudiness. It may be an ordinary parameter,
 // or a sub parameter of a combined parameter if the source data already has one. A parameter
 // index alone cannot select a sub parameter: it selects the combined parameter, whose value is
@@ -3258,6 +3212,10 @@ struct WeatherSources
   WeatherSource mediumClouds;
   WeatherSource highClouds;
   WeatherSource humidity;
+  // Optional sources in priority order for the respective sub parameters of the result
+  std::vector<WeatherSource> precipitationForm;
+  std::vector<WeatherSource> fogIntensity;
+  std::vector<WeatherSource> thunderProbability;
   std::vector<CombinedSource> combined;  // the combined parameters of the sub parameters above
 };
 
@@ -3305,8 +3263,24 @@ WeatherSource GetWeatherSource(NFmiFastQueryInfo &theSourceInfo,
   return source;
 }
 
+// Establish the optional source parameters. A negative id means only that the parameter is
+// kept in the result too. A parameter which is not in the data is not found, and gets skipped.
+std::vector<WeatherSource> GetWeatherSources(NFmiFastQueryInfo &theSourceInfo,
+                                             const std::vector<int> &theParamIds,
+                                             std::vector<CombinedSource> &theCombinedSources)
+{
+  std::vector<WeatherSource> sources;
+  for (int id : theParamIds)
+    sources.push_back(GetWeatherSource(
+        theSourceInfo, static_cast<FmiParameterName>(std::abs(id)), theCombinedSources));
+  return sources;
+}
+
 // Establish the source parameters
-WeatherSources GetWeatherSources(NFmiFastQueryInfo &theSourceInfo)
+WeatherSources GetWeatherSources(NFmiFastQueryInfo &theSourceInfo,
+                                 const std::vector<int> &thePrecipFormParIds,
+                                 const std::vector<int> &theFogParIds,
+                                 const std::vector<int> &thePotParIds)
 {
   WeatherSources sources;
   auto &combined = sources.combined;
@@ -3327,6 +3301,10 @@ WeatherSources GetWeatherSources(NFmiFastQueryInfo &theSourceInfo)
   sources.highClouds = GetWeatherSource(theSourceInfo, kFmiHighCloudCover, combined);
 
   sources.humidity = GetWeatherSource(theSourceInfo, kFmiHumidity, combined);
+
+  sources.precipitationForm = GetWeatherSources(theSourceInfo, thePrecipFormParIds, combined);
+  sources.fogIntensity = GetWeatherSources(theSourceInfo, theFogParIds, combined);
+  sources.thunderProbability = GetWeatherSources(theSourceInfo, thePotParIds, combined);
   return sources;
 }
 
@@ -3351,6 +3329,23 @@ float ReadSource(NFmiFastQueryInfo &theSourceInfo, const WeatherSource &source)
   if (!theSourceInfo.ParamIndex(source.index))
     return kFloatMissing;
   return theSourceInfo.FloatValue();
+}
+
+// Set a sub parameter of the weather from the first optional source which has a value
+void SetSubParamValue(NFmiFastQueryInfo &theSourceInfo,
+                      NFmiWeatherAndCloudiness &theWeather,
+                      const std::vector<WeatherSource> &theSources,
+                      FmiParameterName wantedSubParam)
+{
+  for (const auto &source : theSources)
+  {
+    float value = ReadSource(theSourceInfo, source);
+    if (value != kFloatMissing)
+    {
+      theWeather.SubValue(value, wantedSubParam);
+      return;
+    }
+  }
 }
 
 // Read the weather symbol, using kFmiWeatherSymbol2 if kFmiWeatherSymbol1 is missing
@@ -3525,20 +3520,14 @@ void WeatherAndCloudinessFromManyParams(NFmiFastQueryInfo &theSourceInfo,
     // is not available
     WeatherSourceState state;
 
-    WeatherSources sources = GetWeatherSources(theSourceInfo);
+    WeatherSources sources =
+        GetWeatherSources(theSourceInfo, thePrecipFormParIds, theFogParIds, thePotParIds);
 
     theDestInfo.Param(kFmiWeatherAndCloudiness);
     unsigned long destWeatherAndcloudinessParIndex = theDestInfo.ParamIndex();
 
     theDestInfo.Param(kFmiPrecipitationRate);
     unsigned long destAccurePrecipParIndex = theDestInfo.ParamIndex();
-
-    std::vector<unsigned long> precipFormParamIndexVector =
-        ::GetParamIndexVector(theSourceInfo, thePrecipFormParIds);
-    std::vector<unsigned long> fogParamIndexVector =
-        ::GetParamIndexVector(theSourceInfo, theFogParIds);
-    std::vector<unsigned long> potParamIndexVector =
-        ::GetParamIndexVector(theSourceInfo, thePotParIds);
 
     // käydään läpi infon Paramit kFmiWeatherSymbol1, kFmiCloudSymbol, kFmiFogSymbol ja
     // kFmiTotalCloudCover
@@ -3562,14 +3551,11 @@ void WeatherAndCloudinessFromManyParams(NFmiFastQueryInfo &theSourceInfo,
                                             precipitation);
 
         // tässä on optimoitu mahd. sateen olomuoto arvojen hakua
-        if (!precipFormParamIndexVector.empty())
-          ::SetSubParamValue(
-              theSourceInfo, weather, precipFormParamIndexVector, kFmiPrecipitationForm);
-        if (!fogParamIndexVector.empty())
-          ::SetSubParamValue(theSourceInfo, weather, fogParamIndexVector, kFmiFogIntensity);
-        if (!potParamIndexVector.empty())
-          ::SetSubParamValue(
-              theSourceInfo, weather, potParamIndexVector, kFmiProbabilityThunderstorm);
+        ::SetSubParamValue(
+            theSourceInfo, weather, sources.precipitationForm, kFmiPrecipitationForm);
+        ::SetSubParamValue(theSourceInfo, weather, sources.fogIntensity, kFmiFogIntensity);
+        ::SetSubParamValue(
+            theSourceInfo, weather, sources.thunderProbability, kFmiProbabilityThunderstorm);
 
         theDestInfo.FloatValue(weather.TransformedFloatValue());
 
