@@ -3221,18 +3221,39 @@ std::vector<unsigned long> GetParamIndexVector(NFmiFastQueryInfo &theSourceInfo,
   }
 }
 
-// Source parameter indexes needed for building weatherandcloudiness
-struct WeatherSourceIndexes
+// A source parameter needed for building weatherandcloudiness. It may be an ordinary parameter,
+// or a sub parameter of a combined parameter if the source data already has one. A parameter
+// index alone cannot select a sub parameter: it selects the combined parameter, whose value is
+// the packed value of all its sub parameters.
+struct WeatherSource
 {
-  unsigned long temperatureIndex = 0;
-  unsigned long precipitationIndex = 0;
-  unsigned long precipitation1hIndex = 0;
-  unsigned long precipitation3hIndex = 0;
-  unsigned long precipitation6hIndex = 0;
-  unsigned long clParIndex = 0;
-  unsigned long cmParIndex = 0;
-  unsigned long chParIndex = 0;
-  unsigned long rhIndex = 0;
+  bool found = false;
+  unsigned long index = gMissingIndex;           // of the combined parameter for a sub parameter
+  NFmiCombinedParam *parser = nullptr;           // set for a sub parameter, see CombinedSource
+  FmiParameterName subParam = kFmiBadParameter;  // set for a sub parameter
+};
+
+// A combined source parameter and the parser used for unpacking its value. The value is unpacked
+// only once at each point even if several of its sub parameters are needed.
+struct CombinedSource
+{
+  unsigned long index = gMissingIndex;
+  std::unique_ptr<NFmiCombinedParam> parser;
+};
+
+// Source parameters needed for building weatherandcloudiness
+struct WeatherSources
+{
+  WeatherSource temperature;
+  WeatherSource precipitationRate;
+  WeatherSource precipitation1h;
+  WeatherSource precipitation3h;
+  WeatherSource precipitation6h;
+  WeatherSource lowClouds;
+  WeatherSource mediumClouds;
+  WeatherSource highClouds;
+  WeatherSource humidity;
+  std::vector<CombinedSource> combined;  // the combined parameters of the sub parameters above
 };
 
 // Source values which are kept from the previous point if they are not available
@@ -3244,32 +3265,82 @@ struct WeatherSourceState
   float totalClouds = kFloatMissing;
 };
 
-// Establish the source parameter indexes
-WeatherSourceIndexes GetWeatherSourceIndexes(NFmiFastQueryInfo &theSourceInfo)
+// Establish how to read a source parameter. Selecting a parameter by its id is slow, hence this
+// is done only once and not at every point.
+WeatherSource GetWeatherSource(NFmiFastQueryInfo &theSourceInfo,
+                               FmiParameterName theParam,
+                               std::vector<CombinedSource> &theCombinedSources)
 {
-  WeatherSourceIndexes indexes;
-  theSourceInfo.Param(kFmiTemperature);
-  indexes.temperatureIndex = theSourceInfo.ParamIndex();
+  WeatherSource source;
+  if (!theSourceInfo.Param(theParam))
+    return source;
+  source.found = true;
+  if (!theSourceInfo.IsSubParamUsed())
+  {
+    source.index = theSourceInfo.ParamIndex();
+    return source;
+  }
 
-  theSourceInfo.Param(kFmiPrecipitationRate);
-  indexes.precipitationIndex = theSourceInfo.ParamIndex();
-  theSourceInfo.Param(kFmiPrecipitation1h);
-  indexes.precipitation1hIndex = theSourceInfo.ParamIndex();
-  theSourceInfo.Param(kFmiPrecipitation3h);
-  indexes.precipitation3hIndex = theSourceInfo.ParamIndex();
-  theSourceInfo.Param(kFmiPrecipitation6h);
-  indexes.precipitation6hIndex = theSourceInfo.ParamIndex();
+  // A sub parameter. Without a parser its value is always missing, also when read the normal way
+  const NFmiCombinedParam *parser = theSourceInfo.CombinedParam();
+  if (parser == nullptr)
+    return source;
 
-  theSourceInfo.Param(kFmiLowCloudCover);
-  indexes.clParIndex = theSourceInfo.ParamIndex();
-  theSourceInfo.Param(kFmiMediumCloudCover);
-  indexes.cmParIndex = theSourceInfo.ParamIndex();
-  theSourceInfo.Param(kFmiHighCloudCover);
-  indexes.chParIndex = theSourceInfo.ParamIndex();
+  source.index = theSourceInfo.ParamIndex();
+  source.subParam = theParam;
+  for (const auto &combined : theCombinedSources)
+    if (combined.index == source.index)
+      source.parser = combined.parser.get();
+  if (source.parser == nullptr)
+  {
+    theCombinedSources.push_back(
+        CombinedSource{source.index, std::unique_ptr<NFmiCombinedParam>(parser->Clone())});
+    source.parser = theCombinedSources.back().parser.get();
+  }
+  return source;
+}
 
-  theSourceInfo.Param(kFmiHumidity);
-  indexes.rhIndex = theSourceInfo.ParamIndex();
-  return indexes;
+// Establish the source parameters
+WeatherSources GetWeatherSources(NFmiFastQueryInfo &theSourceInfo)
+{
+  WeatherSources sources;
+  auto &combined = sources.combined;
+  sources.temperature = GetWeatherSource(theSourceInfo, kFmiTemperature, combined);
+
+  sources.precipitationRate = GetWeatherSource(theSourceInfo, kFmiPrecipitationRate, combined);
+  sources.precipitation1h = GetWeatherSource(theSourceInfo, kFmiPrecipitation1h, combined);
+  sources.precipitation3h = GetWeatherSource(theSourceInfo, kFmiPrecipitation3h, combined);
+  sources.precipitation6h = GetWeatherSource(theSourceInfo, kFmiPrecipitation6h, combined);
+
+  sources.lowClouds = GetWeatherSource(theSourceInfo, kFmiLowCloudCover, combined);
+  sources.mediumClouds = GetWeatherSource(theSourceInfo, kFmiMediumCloudCover, combined);
+  sources.highClouds = GetWeatherSource(theSourceInfo, kFmiHighCloudCover, combined);
+
+  sources.humidity = GetWeatherSource(theSourceInfo, kFmiHumidity, combined);
+  return sources;
+}
+
+// Unpack the combined source parameters at the current point. Must be called before ReadSource.
+void UnpackCombinedSources(NFmiFastQueryInfo &theSourceInfo, const WeatherSources &sources)
+{
+  for (const auto &combined : sources.combined)
+  {
+    float value = kFloatMissing;
+    if (theSourceInfo.ParamIndex(combined.index))
+      value = theSourceInfo.FloatValue();
+    combined.parser->TransformFromFloatValue(value);
+  }
+}
+
+// Read a source parameter at the current point. The value of a sub parameter is the same as
+// when the sub parameter is selected by its id, see NFmiQueryInfo::SubValueFromFloat.
+float ReadSource(NFmiFastQueryInfo &theSourceInfo, const WeatherSource &source)
+{
+  if (source.parser != nullptr)
+    return static_cast<float>(source.parser->SubValue(source.subParam));
+  if (!theSourceInfo.ParamIndex(source.index))
+    return kFloatMissing;
+  return theSourceInfo.FloatValue();
 }
 
 // Read the weather symbol, using kFmiWeatherSymbol2 if kFmiWeatherSymbol1 is missing
@@ -3287,29 +3358,21 @@ float ReadHSade(NFmiFastQueryInfo &theSourceInfo)
 
 // Read an accumulated precipitation converted to hourly precipitation
 float ReadHourlyPrecipitation(NFmiFastQueryInfo &theSourceInfo,
-                              unsigned long theParamIndex,
+                              const WeatherSource &source,
                               float theHours)
 {
-  if (!theSourceInfo.ParamIndex(theParamIndex))
-    return kFloatMissing;
-  float tmp = theSourceInfo.FloatValue();
+  float tmp = ReadSource(theSourceInfo, source);
   // nykyään halutaan tuntisateita siksi jaetaan tuntien määrällä
   return (tmp == kFloatMissing) ? kFloatMissing : tmp / theHours;
 }
 
 // Read the precipitation in priority order 1h, rate, 3h and 6h
-float ReadPrecipitation(NFmiFastQueryInfo &theSourceInfo, const WeatherSourceIndexes &indexes)
+float ReadPrecipitation(NFmiFastQueryInfo &theSourceInfo, const WeatherSources &sources)
 {
-  float precipitation = kFloatMissing;
-  float precipitation1h = kFloatMissing;
-  if (theSourceInfo.ParamIndex(indexes.precipitationIndex))
-    precipitation = theSourceInfo.FloatValue();
-  if (theSourceInfo.ParamIndex(indexes.precipitation1hIndex))
-    precipitation1h = theSourceInfo.FloatValue();
-  float precipitation3h =
-      ReadHourlyPrecipitation(theSourceInfo, indexes.precipitation3hIndex, 3.F);
-  float precipitation6h =
-      ReadHourlyPrecipitation(theSourceInfo, indexes.precipitation6hIndex, 6.F);
+  float precipitation = ReadSource(theSourceInfo, sources.precipitationRate);
+  float precipitation1h = ReadSource(theSourceInfo, sources.precipitation1h);
+  float precipitation3h = ReadHourlyPrecipitation(theSourceInfo, sources.precipitation3h, 3.F);
+  float precipitation6h = ReadHourlyPrecipitation(theSourceInfo, sources.precipitation6h, 6.F);
 
   if (precipitation1h != kFloatMissing)  // kFmiPrecipitation1h on ykkös prioriteetilla
     return precipitation1h;
@@ -3340,14 +3403,12 @@ float DefaultCloudSymbol(float totalClouds)
 // ----------------------------------------------------------------------
 
 float PrecipitationHSadeFromTemperatureAndHumidity(NFmiFastQueryInfo &theSourceInfo,
-                                                   const WeatherSourceIndexes &indexes,
+                                                   const WeatherSources &sources,
                                                    WeatherSourceState &state)
 {
   float hSade = 62;  // alustetaan sade vesisateeksi
-  theSourceInfo.ParamIndex(indexes.temperatureIndex);
-  state.temperature = theSourceInfo.FloatValue();
-  theSourceInfo.ParamIndex(indexes.rhIndex);
-  float rh = theSourceInfo.FloatValue();
+  state.temperature = ReadSource(theSourceInfo, sources.temperature);
+  float rh = ReadSource(theSourceInfo, sources.humidity);
   if (state.temperature != kFloatMissing && rh != kFloatMissing)
   {
     auto xFactor =
@@ -3369,14 +3430,16 @@ float PrecipitationHSadeFromTemperatureAndHumidity(NFmiFastQueryInfo &theSourceI
 // ----------------------------------------------------------------------
 
 NFmiWeatherAndCloudiness MakeWeatherAtCurrentPoint(NFmiFastQueryInfo &theSourceInfo,
-                                                   const WeatherSourceIndexes &indexes,
+                                                   const WeatherSources &sources,
                                                    WeatherSourceState &state,
                                                    bool fAllowLessParamsWhenCreatingWeather,
                                                    double destInfoVersion,
                                                    float &thePrecipitation)
 {
+  UnpackCombinedSources(theSourceInfo, sources);
+
   float hSade = ReadHSade(theSourceInfo);
-  float precipitation = ReadPrecipitation(theSourceInfo, indexes);
+  float precipitation = ReadPrecipitation(theSourceInfo, sources);
   thePrecipitation = precipitation;
 
   if (theSourceInfo.Param(kFmiCloudSymbol))
@@ -3403,7 +3466,7 @@ NFmiWeatherAndCloudiness MakeWeatherAtCurrentPoint(NFmiFastQueryInfo &theSourceI
       if (precipitation <= 0)
         hSade = 0;
       else if ((precipitation != kFloatMissing && precipitation > 0) || doHSade1ZeroOnRainFix)
-        hSade = PrecipitationHSadeFromTemperatureAndHumidity(theSourceInfo, indexes, state);
+        hSade = PrecipitationHSadeFromTemperatureAndHumidity(theSourceInfo, sources, state);
     }
     state.fog = 0;
   }
@@ -3419,21 +3482,12 @@ NFmiWeatherAndCloudiness MakeWeatherAtCurrentPoint(NFmiFastQueryInfo &theSourceI
                                    destInfoVersion);  //, true);
 
   // asetetaan vielä mahdolliset ala-, keski- ja yläpilvet
-  if (indexes.clParIndex != gMissingIndex)
-  {
-    theSourceInfo.ParamIndex(indexes.clParIndex);
-    weather.SubValue(theSourceInfo.FloatValue(), kFmiLowCloudCover);
-  }
-  if (indexes.cmParIndex != gMissingIndex)
-  {
-    theSourceInfo.ParamIndex(indexes.cmParIndex);
-    weather.SubValue(theSourceInfo.FloatValue(), kFmiMediumCloudCover);
-  }
-  if (indexes.chParIndex != gMissingIndex)
-  {
-    theSourceInfo.ParamIndex(indexes.chParIndex);
-    weather.SubValue(theSourceInfo.FloatValue(), kFmiHighCloudCover);
-  }
+  if (sources.lowClouds.found)
+    weather.SubValue(ReadSource(theSourceInfo, sources.lowClouds), kFmiLowCloudCover);
+  if (sources.mediumClouds.found)
+    weather.SubValue(ReadSource(theSourceInfo, sources.mediumClouds), kFmiMediumCloudCover);
+  if (sources.highClouds.found)
+    weather.SubValue(ReadSource(theSourceInfo, sources.highClouds), kFmiHighCloudCover);
   return weather;
 }
 
@@ -3461,7 +3515,7 @@ void WeatherAndCloudinessFromManyParams(NFmiFastQueryInfo &theSourceInfo,
     // is not available
     WeatherSourceState state;
 
-    WeatherSourceIndexes indexes = GetWeatherSourceIndexes(theSourceInfo);
+    WeatherSources sources = GetWeatherSources(theSourceInfo);
 
     theDestInfo.Param(kFmiWeatherAndCloudiness);
     unsigned long destWeatherAndcloudinessParIndex = theDestInfo.ParamIndex();
@@ -3491,7 +3545,7 @@ void WeatherAndCloudinessFromManyParams(NFmiFastQueryInfo &theSourceInfo,
 
         float precipitation = kFloatMissing;
         weather = MakeWeatherAtCurrentPoint(theSourceInfo,
-                                            indexes,
+                                            sources,
                                             state,
                                             fAllowLessParamsWhenCreatingWeather,
                                             destInfoVersion,
