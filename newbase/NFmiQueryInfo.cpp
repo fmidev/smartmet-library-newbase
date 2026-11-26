@@ -5426,7 +5426,8 @@ float NFmiQueryInfo::GlobalWrapInterpolatedValue(const NFmiLocationCache &theLoc
 
   if (theParId == kFmiWindDirection)
     return ::InterpolateWindDir(speeds, values, gpoint);
-  return CachedLocationInterpolatedValue(values, theLocationCache, theInterpolationMethod, theParId);
+  return CachedLocationInterpolatedValue(
+      values, theLocationCache, theInterpolationMethod, theParId);
 }
 
 // ----------------------------------------------------------------------

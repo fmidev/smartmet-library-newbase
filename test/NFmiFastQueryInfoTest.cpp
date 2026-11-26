@@ -1395,8 +1395,14 @@ void globalseam()
                                    "%.1f",
                                    kNearestPoint)));
   for (auto id : {kFmiWindDirection, kFmiWindSpeedMS})
-    pbag.Add(NFmiDataIdent(NFmiParam(
-        id, "wind", kFloatMissing, kFloatMissing, kFloatMissing, kFloatMissing, "%.1f", kLinearly)));
+    pbag.Add(NFmiDataIdent(NFmiParam(id,
+                                     "wind",
+                                     kFloatMissing,
+                                     kFloatMissing,
+                                     kFloatMissing,
+                                     kFloatMissing,
+                                     "%.1f",
+                                     kLinearly)));
   NFmiParamDescriptor pdesc(pbag);
   NFmiMetTime t1 = TestQueryData::Time(0);
   NFmiMetTime t2 = TestQueryData::Time(60);
