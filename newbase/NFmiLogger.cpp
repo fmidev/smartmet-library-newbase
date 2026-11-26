@@ -1093,10 +1093,15 @@ void NFmiLogger::UpdateFileNamesAndPaths(bool updatePath)
       ::_fullpath(tmpFullPathStr, itsLogFilePath.c_str(), pathSize);  // UNIX????
       itsAbsoluteLogFilePath = tmpFullPathStr;
 #else
-      getcwd(tmpFullPathStr, pathSize);
-      itsAbsoluteLogFilePath = tmpFullPathStr;
-      itsAbsoluteLogFilePath += kFmiDirectorySeparator;
-      itsAbsoluteLogFilePath += itsLogFilePath;
+      if (!itsLogFilePath.empty() && itsLogFilePath[0] == kFmiDirectorySeparator)
+        itsAbsoluteLogFilePath = itsLogFilePath;
+      else
+      {
+        getcwd(tmpFullPathStr, pathSize);
+        itsAbsoluteLogFilePath = tmpFullPathStr;
+        itsAbsoluteLogFilePath += kFmiDirectorySeparator;
+        itsAbsoluteLogFilePath += itsLogFilePath;
+      }
 #endif
       if (itsAbsoluteLogFilePath[itsAbsoluteLogFilePath.size() - 1] != kFmiDirectorySeparator)
         itsAbsoluteLogFilePath += kFmiDirectorySeparator;
