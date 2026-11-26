@@ -624,11 +624,15 @@ void NFmiFileString::ChangeScandinavian()
 {
   try
   {
-    NFmiString skand("äöåÄÖÅ");
-    NFmiString notSkand("aoaAOA");
-    for (unsigned int ind = 1; ind <= skand.GetLen(); ind++)
-      ReplaceChars(reinterpret_cast<unsigned char *>(skand.GetCharsPtr(ind, 1)),
-                   reinterpret_cast<unsigned char *>(notSkand.GetCharsPtr(ind, 1)));
+    // Latin-1 bytes, since this source file is UTF-8
+    const char *skand = "\xe4\xf6\xe5\xc4\xd6\xc5";
+    const char *notSkand = "aoaAOA";
+    for (unsigned int ind = 0; skand[ind] != '\0'; ind++)
+    {
+      unsigned char from[2] = {static_cast<unsigned char>(skand[ind]), '\0'};
+      unsigned char to[2] = {static_cast<unsigned char>(notSkand[ind]), '\0'};
+      ReplaceChars(from, to);
+    }
   }
   catch (...)
   {
