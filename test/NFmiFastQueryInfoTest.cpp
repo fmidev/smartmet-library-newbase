@@ -1766,7 +1766,8 @@ void crosssectionwindvector()
   info.Param(kFmiWindVectorMS);
   const std::vector<float> heights{height};
   const std::vector<NFmiPoint> points{info.LatLon(0)};
-  NFmiDataMatrix<float> values = info.CrossSectionValues(TestQueryData::FirstTime(), heights, points);
+  NFmiDataMatrix<float> values =
+      info.CrossSectionValues(TestQueryData::FirstTime(), heights, points);
   const float value = values[0][0];
   const float expected = static_cast<float>(NFmiInterpolation::WindVector(0.5, wv1, wv2));
   if (std::abs(value - expected) > 1e-3)
