@@ -118,12 +118,17 @@ void NFmiModMeanCalculator::operator()(float theValue, float theWeight)
     }
     else
     {
+      // The previous value is unwrapped and may be several turns away from the new one
       const float delta = theValue - itsLastValue;
+      const float half = itsModulo / 2;
       itsLastValue = theValue;
-      if (delta < -itsModulo / 2.0)
-        itsLastValue += itsModulo;
-      else if (delta > itsModulo / 2.0)
-        itsLastValue -= itsModulo;
+      if (itsModulo > 0)
+      {
+        if (delta < -half)
+          itsLastValue += itsModulo * std::ceil((-delta - half) / itsModulo);
+        else if (delta > half)
+          itsLastValue -= itsModulo * std::ceil((delta - half) / itsModulo);
+      }
 
       itsWeightedSum += theWeight * itsLastValue;
       itsWeightSum += theWeight;

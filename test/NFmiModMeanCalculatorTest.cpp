@@ -9,6 +9,7 @@
 #include "NFmiModMeanCalculator.h"
 #include "NFmiStringTools.h"
 #include <regression/tframe.h>
+#include <algorithm>
 #include <cmath>
 #include <iostream>
 #include <string>
@@ -129,6 +130,48 @@ void weightedmeans()
 }
 
 // ----------------------------------------------------------------------
+
+// A wind turning steadily more than one full turn: the whole turns must accumulate
+
+void manyturns()
+{
+  using NFmiStringTools::Convert;
+
+  // 0, 120, 240, 360, 480, 600, 720 when unwrapped: the mean is 360 = 0
+  {
+    NFmiModMeanCalculator calc;
+    for (float value : {0, 120, 240, 0, 120, 240, 0})
+      calc(value);
+    float mean = calc();
+    if (std::min(mean, 360 - mean) > 0.01)
+      TEST_FAILED("Should return 0 after 0,120,240,0,120,240,0 have been added, not " +
+                  Convert(mean));
+  }
+
+  // The same backwards: 0, -120, ..., -720, the mean is -360 = 0
+  {
+    NFmiModMeanCalculator calc;
+    for (float value : {0, 240, 120, 0, 240, 120, 0})
+      calc(value);
+    float mean = calc();
+    if (std::min(mean, 360 - mean) > 0.01)
+      TEST_FAILED("Should return 0 after 0,240,120,0,240,120,0 have been added, not " +
+                  Convert(mean));
+  }
+
+  // Values exactly half a turn apart are not wrapped
+  {
+    NFmiModMeanCalculator calc;
+    calc(0);
+    calc(180);
+    if (calc() != 90)
+      TEST_FAILED("Should return 90 after 0,180 have been added, not " + Convert(calc()));
+  }
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
 /*!
  * The actual test suite
  */
@@ -141,6 +184,7 @@ class tests : public tframe::tests
   {
     TEST(means);
     TEST(weightedmeans);
+    TEST(manyturns);
   }
 };
 
