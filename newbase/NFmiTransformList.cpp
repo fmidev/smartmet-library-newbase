@@ -454,7 +454,23 @@ bool NFmiTransformList::AddDataMapping(const NFmiPoint& firstPair, const NFmiPoi
   try
   {
     if (itsCurrentIndex >= itsMaxPairNumber)
-      Allocate(itsMaxPairNumber);
+    {
+      // Grow the arrays keeping the mappings added so far
+      int newMax = itsMaxPairNumber + std::max(itsIncrementSize, 1);
+      auto *firstPairs = new NFmiPoint[newMax];
+      auto *lastPairs = new NFmiPoint[newMax];
+      auto *ratios = new double[newMax];
+      std::copy(itsFirstPair, itsFirstPair + itsMaxPairNumber, firstPairs);
+      std::copy(itsLastPair, itsLastPair + itsMaxPairNumber, lastPairs);
+      std::copy(itsOutputInputRatio, itsOutputInputRatio + itsMaxPairNumber, ratios);
+      delete[] itsFirstPair;
+      delete[] itsLastPair;
+      delete[] itsOutputInputRatio;
+      itsFirstPair = firstPairs;
+      itsLastPair = lastPairs;
+      itsOutputInputRatio = ratios;
+      itsMaxPairNumber = newMax;
+    }
 
     // Create current range [firstPair .. lastPair]
 
