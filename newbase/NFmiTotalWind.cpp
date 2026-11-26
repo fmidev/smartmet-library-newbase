@@ -740,7 +740,9 @@ double NFmiTotalWind::RawSubValue(FmiParameterName theParam)
         break;
       case kFmiHourlyMaximumGust:
         tempValue = WindGust();
-        if (tempValue != WindGustMissingValue())
+        // version 7 data stores a missing gust as kWindGustV7Missing, see NFmiCombinedParam.h
+        if (tempValue != WindGustMissingValue() &&
+            !(itsInfoVersion >= 7. && tempValue == kWindGustV7Missing))
           returnVal = tempValue;
         break;
       case kFmiWindVectorMS:

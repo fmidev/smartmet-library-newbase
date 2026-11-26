@@ -140,6 +140,33 @@ void missing_values()
 
 // ----------------------------------------------------------------------
 
+// The missing gust of version 7 data is stored as 3071, not as the 12 bit missing value 4095
+
+void raw_gust_missing()
+{
+  NFmiTotalWind missing(kTCombinedWeatherFloatMissing, kFmiPackedWind, 7.);
+  if (missing.SubValue(kFmiHourlyMaximumGust) != kFloatMissing)
+    TEST_FAILED("Gust of the missing wind should be missing, got " +
+                str(missing.SubValue(kFmiHourlyMaximumGust)));
+  if (missing.RawSubValue(kFmiHourlyMaximumGust) != kFloatMissing)
+    TEST_FAILED("Raw gust of the missing wind should be missing, got " +
+                str(missing.RawSubValue(kFmiHourlyMaximumGust)));
+
+  NFmiTotalWind nogust(90, 5, kFmiDirectionAndSpeed, 7.);
+  if (nogust.RawSubValue(kFmiHourlyMaximumGust) != kFloatMissing)
+    TEST_FAILED("Raw gust should be missing when not given, got " +
+                str(nogust.RawSubValue(kFmiHourlyMaximumGust)));
+
+  NFmiTotalWind gust(90, 5, kFmiDirectionAndSpeed, 7., 12);
+  if (gust.RawSubValue(kFmiHourlyMaximumGust) != 120)
+    TEST_FAILED("Raw gust of 12 m/s should be 120, got " +
+                str(gust.RawSubValue(kFmiHourlyMaximumGust)));
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+
 class tests : public tframe::tests
 {
   const char* error_message_prefix() const override { return "\n\t"; }
@@ -150,6 +177,7 @@ class tests : public tframe::tests
     TEST(direction_resolution);
     TEST(packing);
     TEST(missing_values);
+    TEST(raw_gust_missing);
   }
 };
 
