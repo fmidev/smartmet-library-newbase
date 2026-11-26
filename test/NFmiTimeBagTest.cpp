@@ -281,6 +281,25 @@ void timelist_activity()
 
 // ----------------------------------------------------------------------
 
+// The assignment operator did not copy the flags the copy constructor copies
+
+void descriptor_assignment()
+{
+  NFmiTimeDescriptor source(t(5, 0), bag(), kLongitude, true);
+  source.OriginLatest(true);
+  NFmiTimeDescriptor target(t(5, 0), bag());
+  target = source;
+  if (target.TimeLocalization() != kLongitude)
+    TEST_FAILED("Assignment should copy the time localization");
+  if (!target.IsInterpolation())
+    TEST_FAILED("Assignment should copy the interpolation flag");
+  if (!target.IsOriginLatest())
+    TEST_FAILED("Assignment should copy the origin latest flag");
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+
 class tests : public tframe::tests
 {
   const char* error_message_prefix() const override { return "\n\t"; }
@@ -293,6 +312,7 @@ class tests : public tframe::tests
     TEST(timelist_equality);
     TEST(zero_resolution);
     TEST(timelist_activity);
+    TEST(descriptor_assignment);
   }
 };
 

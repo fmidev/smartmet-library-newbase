@@ -1145,6 +1145,10 @@ NFmiTimeDescriptor &NFmiTimeDescriptor::operator=(const NFmiTimeDescriptor &theT
     itsTimeList =
         theTimeDescriptor.itsTimeList ? new NFmiTimeList(*theTimeDescriptor.itsTimeList) : nullptr;
     itsTimeBagIdent = theTimeDescriptor.itsTimeBagIdent;
+    itsIsLocalTime = theTimeDescriptor.itsIsLocalTime;
+    itsIsInterpolation = theTimeDescriptor.itsIsInterpolation;
+    itsIsOriginLatest = theTimeDescriptor.itsIsOriginLatest;
+    itsLocalTimeStep = theTimeDescriptor.itsLocalTimeStep;
 
     itsActivity = new bool[theTimeDescriptor.Size()];
     for (int i = 0; i < static_cast<int>(theTimeDescriptor.Size()); i++)
