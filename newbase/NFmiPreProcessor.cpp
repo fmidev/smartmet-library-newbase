@@ -615,12 +615,16 @@ bool NFmiPreProcessor::Replace()
     map<string, string>::iterator iterMap;
     for (iterMap = itsReplaceMap.begin(); iterMap != itsReplaceMap.end(); iterMap++)
     {
+      // A replacement which contains the replaced text must not be searched again, the loop
+      // would never end
+      const bool recursive = (iterMap->second.find(iterMap->first) != string::npos);
       string::size_type iterString = newString.find(iterMap->first);
       while (iterString != string::npos)
       {
         newString.replace(iterString, iterMap->first.length(), iterMap->second);
         itsNumOfReplacesDone++;
-        iterString = newString.find(iterMap->first);
+        iterString =
+            newString.find(iterMap->first, recursive ? iterString + iterMap->second.length() : 0);
       }
     }
     itsString = newString;
