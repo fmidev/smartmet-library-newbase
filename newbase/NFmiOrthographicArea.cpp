@@ -509,6 +509,15 @@ NFmiOrthographicArea &NFmiOrthographicArea::operator=(const NFmiOrthographicArea
   try
   {
     NFmiAzimuthalArea::operator=(theArea);
+    itsAzimuthAngle = theArea.itsAzimuthAngle;
+    itsLat0 = theArea.itsLat0;
+    itsLon0 = theArea.itsLon0;
+    itsSinLat0 = theArea.itsSinLat0;
+    itsCosLat0 = theArea.itsCosLat0;
+    itsVisibilityTerm = theArea.itsVisibilityTerm;
+    itsZoomFactor = theArea.itsZoomFactor;
+    itsGlobeRadius = theArea.itsGlobeRadius;
+    itsCurrentLatlonPoint = theArea.itsCurrentLatlonPoint;
     return *this;
   }
   catch (...)

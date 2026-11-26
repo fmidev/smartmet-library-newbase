@@ -49,11 +49,37 @@ void worldxytolatlon()
 }
 
 // ----------------------------------------------------------------------
+/*!
+ * \brief An assigned area projects like the area assigned from
+ */
+// ----------------------------------------------------------------------
+
+void assignment()
+{
+  NFmiOrthographicArea a(NFmiPoint(0, 60));
+  NFmiOrthographicArea b(NFmiPoint(100, 50));
+  a = b;
+  NFmiPoint p(110, 55);
+  NFmiPoint xya = a.LatLonToWorldXY(p);
+  NFmiPoint xyb = b.LatLonToWorldXY(p);
+  if (std::abs(xya.X() - xyb.X()) > 1e-6 || std::abs(xya.Y() - xyb.Y()) > 1e-6)
+    TEST_FAILED("Assigned area gives " + str(xya) + " instead of " + str(xyb));
+  NFmiPoint latlon = a.WorldXYToLatLon(xyb);
+  if (std::abs(latlon.X() - p.X()) > 1e-6 || std::abs(latlon.Y() - p.Y()) > 1e-6)
+    TEST_FAILED("Assigned area inverts to " + str(latlon) + " instead of " + str(p));
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
 
 class tests : public tframe::tests
 {
   virtual const char *error_message_prefix() const { return "\n\t"; }
-  void test(void) { TEST(worldxytolatlon); }
+  void test(void)
+  {
+    TEST(worldxytolatlon);
+    TEST(assignment);
+  }
 };
 
 }  // namespace NFmiOrthographicAreaTest
