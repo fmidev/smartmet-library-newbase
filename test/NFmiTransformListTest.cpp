@@ -9,6 +9,7 @@
 #include <regression/tframe.h>
 #include <cmath>
 #include <iostream>
+#include <sstream>
 #include <string>
 
 using namespace std;
@@ -65,6 +66,36 @@ void assignment()
 }
 
 // ----------------------------------------------------------------------
+/*!
+ * \brief A list read back from its Write output transforms as the original
+ */
+// ----------------------------------------------------------------------
+
+void writeread()
+{
+  NFmiTransformList a(60);
+  a.AddDataMapping(NFmiPoint(0, 0), NFmiPoint(10, 100));
+  a.AddDataMapping(NFmiPoint(10, 100), NFmiPoint(20, 120));
+
+  NFmiTransformList b;
+  b.AddDataMapping(NFmiPoint(0, 0), NFmiPoint(10, 20));
+  double v = b.Transform(15);
+  if (std::abs(v - 20) > 1e-9)
+    TEST_FAILED("Transform(15) should be 20, got " + to_string(v));
+
+  std::stringstream ss;
+  a.Write(ss);
+  b.Read(ss);
+  v = b.Transform(15);
+  if (std::abs(v - 110) > 1e-9)
+    TEST_FAILED("Transform(15) after Read should be 110, got " + to_string(v));
+  v = b.Transform(5);
+  if (std::abs(v - 50) > 1e-9)
+    TEST_FAILED("Transform(5) after Read should be 50, got " + to_string(v));
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
 
 class tests : public tframe::tests
 {
@@ -73,6 +104,7 @@ class tests : public tframe::tests
   {
     TEST(addmanymappings);
     TEST(assignment);
+    TEST(writeread);
   }
 };
 

@@ -794,6 +794,27 @@ std::istream& NFmiTransformList::Read(std::istream& file)
       file >> itsLastPair[i];
     }
 
+    // Recalculate what AddDataMapping calculated for the mappings read
+    delete[] itsOutputInputRatio;
+    itsOutputInputRatio = new double[itsMaxPairNumber];
+    itsVeryFirstPair = NFmiPoint(kMaxDouble, kMaxDouble);
+    itsVeryLastPair = NFmiPoint(kMinDouble, kMaxDouble);
+    for (int i = 0; i < std::min(itsCurrentIndex, itsMaxPairNumber); i++)
+    {
+      const NFmiPoint &firstPair = itsFirstPair[i];
+      const NFmiPoint &lastPair = itsLastPair[i];
+      if (firstPair.X() < itsVeryFirstPair.X())
+        itsVeryFirstPair = firstPair;
+      if (lastPair.X() > itsVeryLastPair.X())
+        itsVeryLastPair = lastPair;
+      if (lastPair.X() - firstPair.X() == 0.)
+        itsOutputInputRatio[i] = kMaxDouble;
+      else
+        itsOutputInputRatio[i] = (lastPair.Y() - firstPair.Y()) / (lastPair.X() - firstPair.X());
+    }
+    itsPreviousInputRangeIndex = 0;
+    itsPreviousInputValue = itsPreviousOutputValue = kMaxDouble;
+
     return file;
   }
   catch (...)
