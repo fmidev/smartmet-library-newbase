@@ -1466,7 +1466,7 @@ bool NFmiGridBase::WriteTextData(const char *theFileName)
     unsigned long numberOfItems = XNumber() * YNumber();
 
     if (itsData)
-      return itsData->WriteBinaryData(numberOfItems, theFileName);
+      return itsData->WriteTextData(numberOfItems, theFileName);
     return false;
   }
   catch (...)
