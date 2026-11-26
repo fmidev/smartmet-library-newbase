@@ -405,7 +405,7 @@ inline bool NFmiRect::IsInside(const NFmiRect &theRect) const
 
 inline bool NFmiRect::IsEmpty() const
 {
-  return (itsSize.X() == 0 && itsSize.Y() == 0);
+  return (itsSize.X() == 0 || itsSize.Y() == 0);
 }
 // ----------------------------------------------------------------------
 /*!

@@ -36,11 +36,36 @@ void intersection()
 }
 
 // ----------------------------------------------------------------------
+/*!
+ * \brief Test IsEmpty()
+ */
+// ----------------------------------------------------------------------
+
+void isempty()
+{
+  if (!NFmiRect().IsEmpty())
+    TEST_FAILED("The default rectangle should be empty");
+  if (!NFmiRect(0, 0, 0, 5).IsEmpty())
+    TEST_FAILED("A rectangle with zero width should be empty");
+  if (!NFmiRect(0, 0, 5, 0).IsEmpty())
+    TEST_FAILED("A rectangle with zero height should be empty");
+  if (NFmiRect(0, 0, 5, 5).IsEmpty())
+    TEST_FAILED("A rectangle with nonzero width and height should not be empty");
+  if (!NFmiRect(0, 0, 2, 2).Intersection(NFmiRect(2, 0, 4, 2)).IsEmpty())
+    TEST_FAILED("The intersection of rectangles sharing an edge should be empty");
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
 
 class tests : public tframe::tests
 {
   virtual const char *error_message_prefix() const { return "\n\t"; }
-  void test(void) { TEST(intersection); }
+  void test(void)
+  {
+    TEST(intersection);
+    TEST(isempty);
+  }
 };
 
 }  // namespace NFmiRectTest
