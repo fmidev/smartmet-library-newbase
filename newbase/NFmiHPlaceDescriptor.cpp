@@ -200,7 +200,8 @@ NFmiHPlaceDescriptor::NFmiHPlaceDescriptor(const NFmiHPlaceDescriptor& theHPlace
     if (itsActivity)
     {
       for (int i = 0; i < static_cast<int>(itsLocationBag->GetSize()); i++)
-        itsActivity[i] = true;
+        itsActivity[i] =
+            (theHPlaceDescriptor.itsActivity ? theHPlaceDescriptor.itsActivity[i] : true);
     }
   }
   catch (...)

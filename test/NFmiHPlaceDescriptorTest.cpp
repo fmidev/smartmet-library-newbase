@@ -131,6 +131,36 @@ void isinside()
 }
 
 // ----------------------------------------------------------------------
+
+// The copy constructor must copy the location activity like operator= does
+
+void copyactivity()
+{
+  NFmiQueryData qd("data/pistedata.fqd");
+  NFmiHPlaceDescriptor h(qd.Info()->HPlaceDescriptor());
+  if (h.Size() < 3)
+    TEST_FAILED("The test data should have at least 3 locations");
+  h.Index(1);
+  h.SetActivity(false);
+
+  NFmiHPlaceDescriptor copy(h);
+  copy.Index(1);
+  if (copy.IsActive())
+    TEST_FAILED("Location 1 of a copy constructed descriptor should be inactive");
+  copy.Index(2);
+  if (!copy.IsActive())
+    TEST_FAILED("Location 2 of a copy constructed descriptor should be active");
+
+  NFmiHPlaceDescriptor assigned;
+  assigned = h;
+  assigned.Index(1);
+  if (assigned.IsActive())
+    TEST_FAILED("Location 1 of an assigned descriptor should be inactive");
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
 /*!
  * The actual test suite
  */
@@ -145,6 +175,7 @@ class tests : public tframe::tests
     TEST(nearestlocation);
     TEST(nearestlocations);
     TEST(isinside);
+    TEST(copyactivity);
   }
 };
 

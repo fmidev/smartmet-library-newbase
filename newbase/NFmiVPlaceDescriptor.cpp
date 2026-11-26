@@ -81,7 +81,8 @@ NFmiVPlaceDescriptor::NFmiVPlaceDescriptor(const NFmiVPlaceDescriptor& theVPlace
       itsActivity = new bool[static_cast<int>(itsLevelBag->GetSize())];
       for (int i = 0; i < static_cast<int>(itsLevelBag->GetSize()); i++)
       {
-        itsActivity[i] = true;
+        itsActivity[i] =
+            (theVPlaceDescriptor.itsActivity ? theVPlaceDescriptor.itsActivity[i] : true);
       }
     }
   }
