@@ -168,12 +168,21 @@ void NFmiVoidPtrList::Remove(NFmiVoidPtrData *removeValue)
       return;
     }
     NFmiVoidPtrItem *previousItem = nullptr;
+    NFmiVoidPtrItem *beforePreviousItem = nullptr;
 
-    for (; temp; previousItem = temp, temp = temp->itsNextItem)
+    for (; temp; beforePreviousItem = previousItem, previousItem = temp, temp = temp->itsNextItem)
     {
       if (temp->itsValue == removeValue)
       {
         previousItem->itsNextItem = temp->itsNextItem;
+        // The current and previous item of the list must not be left pointing at the deleted item
+        if (itsCurrentItem == temp)
+        {
+          itsCurrentItem = previousItem;
+          itsPreviousItem = beforePreviousItem;
+        }
+        else if (itsPreviousItem == temp)
+          itsPreviousItem = previousItem;
         delete temp;
         itsNumberOffItems--;
         return;
@@ -203,6 +212,7 @@ void NFmiVoidPtrList::Clear(
     }
     itsNumberOffItems = 0;
     itsCurrentItem = nullptr;
+    itsPreviousItem = nullptr;
   }
   catch (...)
   {
@@ -225,6 +235,8 @@ void NFmiVoidPtrList::DeleteItem()
     itsFirstItem = itsFirstItem->itsNextItem;
     if (deleteItem == itsCurrentItem)
       itsCurrentItem = itsFirstItem;
+    if (deleteItem == itsPreviousItem)
+      itsPreviousItem = nullptr;
 
     delete deleteItem;
   }
