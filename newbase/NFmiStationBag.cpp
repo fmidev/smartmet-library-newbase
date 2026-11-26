@@ -81,12 +81,7 @@ void NFmiStationBag::Destroy()
 {
   try
   {
-    for (auto& itsLocation : itsLocations)
-      delete itsLocation;
-
-    itsLocations.clear();
-    itsSortedLocations.clear();
-    itsNearTree.Clear();
+    NFmiLocationBag::Destroy();  // also clears the sorted locations and the near tree
     itsSize = 0;
   }
   catch (...)
