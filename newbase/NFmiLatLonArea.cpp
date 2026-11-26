@@ -108,14 +108,13 @@ void NFmiLatLonArea::Init(bool fKeepWorldRect)
 {
   try
   {
+    // The corners are used as given, LatLonToWorldXY would move negative longitudes of a pacific
+    // view area to the 0..360 scale
     if (!fKeepWorldRect)
-      itsWorldRect =
-          // codechecker_intentional [optin.cplusplus.VirtualCall] own versions intended in
-          // construction
-          NFmiRect(LatLonToWorldXY(itsBottomLeftLatLon),
-                   // codechecker_intentional [optin.cplusplus.VirtualCall] own versions intended in
-                   // construction
-                   LatLonToWorldXY(itsTopRightLatLon));  // 28.8.2001/Marko&Esa Lisätty laskuihin.
+      itsWorldRect = NFmiRect(
+          NFmiPoint(kRearth * FmiRad(itsBottomLeftLatLon.X()),
+                    kRearth * FmiRad(itsBottomLeftLatLon.Y())),
+          NFmiPoint(kRearth * FmiRad(itsTopRightLatLon.X()), kRearth * FmiRad(itsTopRightLatLon.Y())));
 
     itsXScaleFactor = (Right() - Left()) / (itsTopRightLatLon.X() - itsBottomLeftLatLon.X());
     itsYScaleFactor = (Top() - Bottom()) / (itsTopRightLatLon.Y() - itsBottomLeftLatLon.Y());

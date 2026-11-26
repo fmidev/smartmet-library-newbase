@@ -11,6 +11,8 @@
 #include "NFmiGrid.h"
 #include "NFmiIndexMask.h"
 #include "NFmiIndexMaskTools.h"
+#include "NFmiLatLonArea.h"
+#include "NFmiMercatorArea.h"
 #include "NFmiPoint.h"
 #include "NFmiStreamQueryData.h"
 #include "NFmiSvgPath.h"
@@ -251,6 +253,41 @@ void maskdistancepoint(void)
 
 // ----------------------------------------------------------------------
 /*!
+ * \brief Test MaskDistance(point) with a western longitude on 0..360 areas
+ */
+// ----------------------------------------------------------------------
+
+void maskdistancepacific(void)
+{
+  using namespace std;
+  using namespace NFmiIndexMaskTools;
+
+  // 1 degree grids over 100E..100W, the point 170W is at grid index (90,10)
+  NFmiLatLonArea latlon(NFmiPoint(100, -10), NFmiPoint(260, 10));
+  NFmiMercatorArea mercator(NFmiPoint(100, -10), NFmiPoint(260, 10));
+  const NFmiArea* areas[] = {&latlon, &mercator};
+  for (const auto* area : areas)
+  {
+    if (!area->PacificView())
+      TEST_FAILED(string(area->ClassName()) + " 100..260 should be a pacific view area");
+    NFmiGrid grid(area, 161, 21);
+    const unsigned long idx = 10 * 161 + 90;
+    NFmiIndexMask east = MaskDistance(grid, NFmiPoint(190, 0), 50);
+    if (east.find(idx) == east.end())
+      TEST_FAILED(string(area->ClassName()) + ": MaskDistance of 190,0 should contain it");
+    NFmiIndexMask west = MaskDistance(grid, NFmiPoint(-170, 0), 50);
+    if (west.find(idx) == west.end())
+      TEST_FAILED(string(area->ClassName()) + ": MaskDistance of -170,0 should contain 190,0");
+    if (west.size() != east.size())
+      TEST_FAILED(string(area->ClassName()) + ": MaskDistance of -170,0 has " +
+                  to_string(west.size()) + " points instead of " + to_string(east.size()));
+  }
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+/*!
  * \brief Test MaskExpand() for a vector of distances
  */
 // ----------------------------------------------------------------------
@@ -383,6 +420,7 @@ class tests : public tframe::tests
     TEST(maskshrink);
     TEST(maskdistancepath);
     TEST(maskdistancepoint);
+    TEST(maskdistancepacific);
     TEST(maskexpandmany);
     TEST(masklargepolygons);
   }

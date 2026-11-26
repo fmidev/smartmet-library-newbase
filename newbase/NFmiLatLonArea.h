@@ -102,7 +102,11 @@ inline const NFmiPoint NFmiLatLonArea::WorldXYToLatLon(const NFmiPoint& theXYPoi
 
 inline const NFmiPoint NFmiLatLonArea::LatLonToWorldXY(const NFmiPoint& theLatLonPoint) const
 {
-  return NFmiPoint(kRearth * FmiRad(theLatLonPoint.X()), kRearth * FmiRad(theLatLonPoint.Y()));
+  // A western longitude given as a negative value is on the 0..360 scale of a pacific view area
+  double lon = theLatLonPoint.X();
+  if (PacificView() && lon < 0)
+    lon += 360;
+  return NFmiPoint(kRearth * FmiRad(lon), kRearth * FmiRad(theLatLonPoint.Y()));
 }
 
 // ----------------------------------------------------------------------

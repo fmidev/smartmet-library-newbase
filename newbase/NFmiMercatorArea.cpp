@@ -99,6 +99,18 @@
 #include <memory>
 #include <sstream>
 
+namespace
+{
+// Metric world xy coordinates of geodetic coordinates
+NFmiPoint MercatorWorldXY(const NFmiPoint& theLatLonPoint)
+{
+  // Limit Y-values to prevent infinity
+  double y = std::max(std::min(theLatLonPoint.Y(), 89.9999), -89.9999);
+
+  return NFmiPoint(kRearth * FmiRad(theLatLonPoint.X()), kRearth * log(tan(FmiRad(45. + 0.5 * y))));
+}
+}  // namespace
+
 using namespace std;
 
 // ----------------------------------------------------------------------
@@ -190,14 +202,11 @@ void NFmiMercatorArea::Init(bool fKeepWorldRect)
       itsTopRightLatLon += NFmiPoint(360., 0.);
     }
 
+    // The corners are used as given, LatLonToWorldXY would move negative longitudes of a pacific
+    // view area to the 0..360 scale
     if (!fKeepWorldRect)
       itsWorldRect =
-          // codechecker_intentional [optin.cplusplus.VirtualCall] own versions intended in
-          // construction
-          NFmiRect(LatLonToWorldXY(itsBottomLeftLatLon),
-                   // codechecker_intentional [optin.cplusplus.VirtualCall] own versions intended in
-                   // construction
-                   LatLonToWorldXY(itsTopRightLatLon));  // 28.8.2001/Marko&Esa Lisätty laskuihin.
+          NFmiRect(MercatorWorldXY(itsBottomLeftLatLon), MercatorWorldXY(itsTopRightLatLon));
 
     itsXScaleFactor = Width() / itsWorldRect.Width();
     itsYScaleFactor = Height() / itsWorldRect.Height();
@@ -225,14 +234,11 @@ const NFmiPoint NFmiMercatorArea::LatLonToWorldXY(const NFmiPoint& theLatLonPoin
 {
   try
   {
-    // Computes the metric world xy coordinates from the input geodetic coordinates
-
-    // Limit Y-values to prevent infinity
-
-    double y = std::max(std::min(theLatLonPoint.Y(), 89.9999), -89.9999);
-
-    return NFmiPoint(kRearth * FmiRad(theLatLonPoint.X()),
-                     kRearth * log(tan(FmiRad(45. + 0.5 * y))));
+    // Computes the metric world xy coordinates from the input geodetic coordinates. A western
+    // longitude given as a negative value is on the 0..360 scale of a pacific view area.
+    if (PacificView() && theLatLonPoint.X() < 0)
+      return MercatorWorldXY(NFmiPoint(theLatLonPoint.X() + 360, theLatLonPoint.Y()));
+    return MercatorWorldXY(theLatLonPoint);
   }
   catch (...)
   {
