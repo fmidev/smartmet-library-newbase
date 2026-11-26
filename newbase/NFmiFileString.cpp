@@ -291,6 +291,8 @@ NFmiString NFmiFileString::PathWithoutLastDirectory()
     {
       if (fChar[0] == '.')
         return GetChars(1, nextLast);
+      if (!IsAbsolutePath())  // relative path without a leading dot
+        return (nextLast < last ? GetChars(1, nextLast) : NFmiString());
       return GetChars(first, (nextLast + 1) - first);
     }
 

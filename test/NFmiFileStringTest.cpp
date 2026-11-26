@@ -39,11 +39,39 @@ void changescandinavian()
 }
 
 // ----------------------------------------------------------------------
+/*!
+ * \brief Test ReplaceDirectory() for relative and absolute paths
+ */
+// ----------------------------------------------------------------------
+
+void replacedirectory()
+{
+  const char *cases[][2] = {{"/a/b/f.txt", "/a/c/f.txt"},
+                            {"a/b/f.txt", "a/c/f.txt"},
+                            {"x/a/b/f.txt", "x/a/c/f.txt"},
+                            {"./b/f.txt", "./c/f.txt"},
+                            {"b/f.txt", "c/f.txt"}};
+  for (const auto &c : cases)
+  {
+    NFmiFileString str{NFmiString(c[0])};
+    str.ReplaceDirectory(NFmiString("c"));
+    if (string(str.CharPtr()) != c[1])
+      TEST_FAILED("ReplaceDirectory(c) of " + string(c[0]) + " should be " + c[1] + ", not " +
+                  string(str.CharPtr()));
+  }
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
 
 class tests : public tframe::tests
 {
   virtual const char *error_message_prefix() const { return "\n\t"; }
-  void test(void) { TEST(changescandinavian); }
+  void test(void)
+  {
+    TEST(changescandinavian);
+    TEST(replacedirectory);
+  }
 };
 
 }  // namespace NFmiFileStringTest
