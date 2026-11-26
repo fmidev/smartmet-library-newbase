@@ -10,6 +10,7 @@
 #include "NFmiStationBag.h"
 #include <regression/tframe.h>
 #include <iostream>
+#include <sstream>
 #include <string>
 
 using namespace std;
@@ -43,11 +44,34 @@ void stationbagassignment()
 }
 
 // ----------------------------------------------------------------------
+/*!
+ * \brief An empty bag can be written and read back
+ */
+// ----------------------------------------------------------------------
+
+void writeempty()
+{
+  NFmiLocationBag empty;
+  std::stringstream ss;
+  empty.Write(ss);
+  NFmiLocationBag bag;
+  bag.AddLocation(NFmiLocation(25, 60));
+  bag.Read(ss);
+  if (bag.GetSize() != 0)
+    TEST_FAILED("The bag read back should be empty, got size " + to_string(bag.GetSize()));
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
 
 class tests : public tframe::tests
 {
   virtual const char *error_message_prefix() const { return "\n\t"; }
-  void test(void) { TEST(stationbagassignment); }
+  void test(void)
+  {
+    TEST(stationbagassignment);
+    TEST(writeempty);
+  }
 };
 
 }  // namespace NFmiLocationBagTest
