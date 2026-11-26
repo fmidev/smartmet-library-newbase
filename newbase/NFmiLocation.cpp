@@ -877,8 +877,11 @@ double NFmiLocation::Direction(const NFmiPoint &theLatLon) const
     // from: Ed Williams' Aviation Formulary, http://williams.best.vwh.net/avform.htm#Crs
     //
 
-    return FmiDeg(atan2(sin(dlon) * cos(lat2),
-                        cos(lat1) * sin(lat2) - sin(lat1) * cos(lat2) * cos(dlon)));  // [deg]
+    double dir = FmiDeg(atan2(sin(dlon) * cos(lat2),
+                              cos(lat1) * sin(lat2) - sin(lat1) * cos(lat2) * cos(dlon)));
+    if (dir < 0)
+      dir += 360;  // atan2 gives [-180,180]
+    return dir;    // [deg]
   }
   catch (...)
   {
