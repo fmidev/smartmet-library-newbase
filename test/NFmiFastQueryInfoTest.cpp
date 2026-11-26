@@ -1320,6 +1320,55 @@ void heightvalue_at_levels()
 }
 
 // ----------------------------------------------------------------------
+
+// A level whose height is missing used to be taken as a level at the height 32700
+
+void heightvalue_missing_height()
+{
+  using NFmiStringTools::Convert;
+
+  const std::vector<float> heights = {50, 100, kFloatMissing, 400, 800};
+
+  auto data = TestQueryData::Create(
+      {kFmiTemperature, kFmiGeomHeight}, 2, 2, 1, {1, 2, 3, 4, 5}, kFmiHybridLevel);
+  {
+    NFmiFastQueryInfo info(data.get());
+    info.First();
+    for (info.ResetLevel(); info.NextLevel();)
+      for (info.ResetLocation(); info.NextLocation();)
+      {
+        info.Param(kFmiGeomHeight);
+        info.FloatValue(heights[info.LevelIndex()]);
+        info.Param(kFmiTemperature);
+        info.FloatValue(1000 * (info.LevelIndex() + 1));
+      }
+  }
+
+  NFmiFastQueryInfo info(data.get());
+  info.First();
+  info.Param(kFmiTemperature);
+
+  float value = info.HeightValue(75);
+  if (value != 1500)
+    TEST_FAILED("HeightValue(75) should be 1500, not " + Convert(value));
+  value = info.HeightValue(600);
+  if (value != 4500)
+    TEST_FAILED("HeightValue(600) should be 4500, not " + Convert(value));
+
+  // Between the levels at 100 and 400 the level in between has an unknown height
+  value = info.HeightValue(300);
+  if (value != kFloatMissing)
+    TEST_FAILED("HeightValue(300) should be missing next to a level without a height, not " +
+                Convert(value));
+  value = info.HeightValue(150);
+  if (value != kFloatMissing)
+    TEST_FAILED("HeightValue(150) should be missing next to a level without a height, not " +
+                Convert(value));
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
 /*!
  * The actual test suite
  */
@@ -1372,6 +1421,7 @@ class tests : public tframe::tests
     TEST(valuesbetweentimes);
     TEST(getinterpolatedlevel);
     TEST(heightvalue_at_levels);
+    TEST(heightvalue_missing_height);
   }
 };
 

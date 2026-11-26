@@ -4677,7 +4677,9 @@ float NFmiFastQueryInfo::HeightValue(float theHeight)
           {             // tee korkeus interpolointi nyt kun tiedetään halutut levelit
             ParamIndex(oldParamIndex);  // laitetaan haluttu parametri taas 'päälle'
             fUseSubParam = oldFSubParamUsed;
-            value = InterpolateBetweenHeightLevels(theHeight, heightValue, lastHeight);
+            // the height of the previous level may be missing, then the result is unknown
+            if (lastHeight != kFloatMissing)
+              value = InterpolateBetweenHeightLevels(theHeight, heightValue, lastHeight);
             break;
           }
           lastHeight = heightValue;
