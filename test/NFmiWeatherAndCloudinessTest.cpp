@@ -246,6 +246,35 @@ void high_clouds_v7()
 
 // ----------------------------------------------------------------------
 
+// Grid interpolation reuses the result object: a missing mean must not keep the
+// precipitation of the previous grid cell
+
+void weighted_mean_reused()
+{
+  NFmiWeatherAndCloudiness rain1(7.);
+  rain1.SubValue(80, kFmiTotalCloudCover);
+  rain1.SubValue(2.0, kFmiPrecipitation1h);
+  NFmiWeatherAndCloudiness rain2(rain1);
+  NFmiWeatherAndCloudiness missing(7.);
+
+  NFmiWeatherAndCloudiness result(7.);
+  result.SetToWeightedMean(&rain1, 0.5F, &rain2, 0.5F, &rain1, 0.5F, &rain2, 0.5F);
+  if (std::abs(result.SubValue(kFmiPrecipitation1h) - 2.0) > 0.2)
+    TEST_FAILED("The mean of 2 mm and 2 mm should be 2 mm, got " +
+                str(result.SubValue(kFmiPrecipitation1h)));
+
+  result.SetToWeightedMean(&missing, 0.5F, &missing, 0.5F, &missing, 0.5F, &missing, 0.5F);
+  if (result.SubValue(kFmiPrecipitation1h) != kFloatMissing)
+    TEST_FAILED("The mean of missing values should have missing precipitation, got " +
+                str(result.SubValue(kFmiPrecipitation1h)));
+  if (result.LongValue() != missing.LongValue())
+    TEST_FAILED("The mean of missing values should be the missing value");
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+
 class tests : public tframe::tests
 {
   const char* error_message_prefix() const override { return "\n\t"; }
@@ -257,6 +286,7 @@ class tests : public tframe::tests
     TEST(missing_values);
     TEST(precipitation_form_classes);
     TEST(high_clouds_v7);
+    TEST(weighted_mean_reused);
   }
 };
 

@@ -1109,17 +1109,23 @@ bool NFmiWeatherAndCloudiness::SetToWeightedMean(NFmiCombinedParam *theCombinedP
                                       theWeatherAndCloudiness4->TotalPrecipitation(),
                                       factor4));
 
-    SubValue(PrecipitationWeightedMean(TotalPrecipitationMissingValue(),
-                                       false,  // sade ei kohti maksimia
-                                       theWeatherAndCloudiness1->TotalPrecipitation(),
-                                       factor1,
-                                       theWeatherAndCloudiness2->TotalPrecipitation(),
-                                       factor2,
-                                       theWeatherAndCloudiness3->TotalPrecipitation(),
-                                       factor3,
-                                       theWeatherAndCloudiness4->TotalPrecipitation(),
-                                       factor4),
-             kFmiPrecipitation1h);
+    float precipitation =
+        PrecipitationWeightedMean(TotalPrecipitationMissingValue(),
+                                  false,  // sade ei kohti maksimia
+                                  theWeatherAndCloudiness1->TotalPrecipitation(),
+                                  factor1,
+                                  theWeatherAndCloudiness2->TotalPrecipitation(),
+                                  factor2,
+                                  theWeatherAndCloudiness3->TotalPrecipitation(),
+                                  factor3,
+                                  theWeatherAndCloudiness4->TotalPrecipitation(),
+                                  factor4);
+    // SubValue does not store a missing value, and this object may hold the result of the
+    // previous grid point
+    if (precipitation == kFloatMissing)
+      SetTotalPrecipitation(TotalPrecipitationMissingValue());
+    else
+      SubValue(precipitation, kFmiPrecipitation1h);
 
     SetThunderProbability(WeightedMean(kTThunderProbabilityMissing,
                                        theWeatherAndCloudiness1->ThunderProbability(),
