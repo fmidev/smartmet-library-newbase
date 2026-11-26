@@ -178,6 +178,10 @@ float NFmiDataModifierCombi::CalcResult(const NFmiIntegrationSelector& theSelect
 
 float NFmiDataModifierCombi::ProbValue(const NFmiIntegrationSelector& theSelector)
 {
+  // no values, no probability (0/0 would be NaN)
+  if (itsTotalCounter == 0)
+    return kFloatMissing;
+
   float returnValue = 0;
   for (int i = 0; i < itsNumberOfValues; i++)
   {

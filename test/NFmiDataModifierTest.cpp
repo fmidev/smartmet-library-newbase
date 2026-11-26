@@ -10,6 +10,7 @@
 #include "NFmiDataModifierAllValidSum.h"
 #include "NFmiDataModifierAvg.h"
 #include "NFmiDataModifierChange.h"
+#include "NFmiDataModifierCombi.h"
 #include "NFmiDataModifierMax.h"
 #include "NFmiDataModifierMaxMean.h"
 #include "NFmiDataModifierMedian.h"
@@ -18,6 +19,7 @@
 #include "NFmiDataModifierStandardDeviation.h"
 #include "NFmiDataModifierSum.h"
 #include "NFmiGlobals.h"
+#include "NFmiIntegrationSelector.h"
 #include <regression/tframe.h>
 #include <cmath>
 #include <iostream>
@@ -181,6 +183,33 @@ void maxmean()
 
 // ----------------------------------------------------------------------
 
+// The probability of an integrator without values was 0/0 = NaN
+
+void combi_probability_without_values()
+{
+  NFmiDataModifierCombi modifier(11, 100.);
+  NFmiIntegrationSelector selector(kFmiProb, kValueGreaterThanLimit, 5);
+
+  float result = modifier.CalcResult(selector);
+  if (result != kFloatMissing)
+    TEST_FAILED("The probability without any values should be missing, not " +
+                std::to_string(result));
+
+  modifier.Calculate(kFloatMissing);
+  result = modifier.CalcResult(selector);
+  if (result != kFloatMissing)
+    TEST_FAILED("The probability with only missing values should be missing, not " +
+                std::to_string(result));
+
+  for (float value : {2.F, 6.F, 8.F, 9.F})
+    modifier.Calculate(value);
+  check("combi probability", modifier.CalcResult(selector), 75);
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+
 class tests : public tframe::tests
 {
   const char* error_message_prefix() const override { return "\n\t"; }
@@ -194,6 +223,7 @@ class tests : public tframe::tests
     TEST(mode);
     TEST(all_valid);
     TEST(maxmean);
+    TEST(combi_probability_without_values);
   }
 };
 
