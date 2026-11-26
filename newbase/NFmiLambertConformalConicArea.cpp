@@ -399,7 +399,14 @@ const NFmiPoint NFmiLambertConformalConicArea::LatLonToWorldXY(
   {
     const double lat = FmiRad(theLatLonPoint.Y());
 
-    const double theta = itsN * FmiRad(theLatLonPoint.X() - itsCentralLongitude);
+    // The cone angle is not periodic: the longitude difference must be the short way around
+    double dlon = theLatLonPoint.X() - itsCentralLongitude;
+    if (dlon > 180)
+      dlon -= 360;
+    else if (dlon < -180)
+      dlon += 360;
+
+    const double theta = itsN * FmiRad(dlon);
     const double rho = itsRadius * itsF * pow(tan(quart_pi + lat / 2), -itsN);
 
     const double x = rho * sin(theta);

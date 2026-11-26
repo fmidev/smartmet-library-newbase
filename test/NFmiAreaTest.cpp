@@ -409,6 +409,42 @@ void createnewarea_rect()
 }
 
 // ----------------------------------------------------------------------
+
+// The cone angle is not periodic, so the longitude difference from the central meridian
+// must be taken the short way around
+
+void lcc_dateline()
+{
+  using NFmiStringTools::Convert;
+
+  // Alaska: central meridian 150W, the area continues west of the date line
+  NFmiLambertConformalConicArea area(NFmiPoint(-170, 50), NFmiPoint(-130, 70), -150, 60, 60, 60);
+
+  NFmiPoint xy1 = area.LatLonToWorldXY(NFmiPoint(-190, 60));
+  NFmiPoint xy2 = area.LatLonToWorldXY(NFmiPoint(170, 60));
+  if (std::abs(xy1.X() - xy2.X()) > 1e-3 || std::abs(xy1.Y() - xy2.Y()) > 1e-3)
+    TEST_FAILED("170E and 190W are the same point, got world coordinates " + Convert(xy2.X()) +
+                "," + Convert(xy2.Y()) + " and " + Convert(xy1.X()) + "," + Convert(xy1.Y()));
+
+  // 170E is 40 degrees west of the central meridian just as 110W is 40 degrees east of it
+  NFmiPoint xy3 = area.LatLonToWorldXY(NFmiPoint(-110, 60));
+  if (std::abs(xy2.X() + xy3.X()) > 1e-3 || std::abs(xy2.Y() - xy3.Y()) > 1e-3)
+    TEST_FAILED("170E and 110W should be mirror images, got world coordinates " +
+                Convert(xy2.X()) + "," + Convert(xy2.Y()) + " and " + Convert(xy3.X()) + "," +
+                Convert(xy3.Y()));
+
+  // The same with a central meridian east of the date line
+  NFmiLambertConformalConicArea area2(NFmiPoint(150, 50), NFmiPoint(190, 70), 170, 60, 60, 60);
+  xy1 = area2.LatLonToWorldXY(NFmiPoint(190, 60));
+  xy2 = area2.LatLonToWorldXY(NFmiPoint(-170, 60));
+  if (std::abs(xy1.X() - xy2.X()) > 1e-3 || std::abs(xy1.Y() - xy2.Y()) > 1e-3)
+    TEST_FAILED("170W and 190E are the same point, got world coordinates " + Convert(xy2.X()) +
+                "," + Convert(xy2.Y()) + " and " + Convert(xy1.X()) + "," + Convert(xy1.Y()));
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
 /*!
  * \brief Projected areas created from a bounding box must be stored as they have always been
  *
@@ -564,6 +600,7 @@ class tests : public tframe::tests
     TEST(createfrombbox);
     TEST(createfrombbox_stored_corners);
     TEST(createnewarea_rect);
+    TEST(lcc_dateline);
   }
 };
 
