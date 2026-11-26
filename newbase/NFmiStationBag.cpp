@@ -85,6 +85,8 @@ void NFmiStationBag::Destroy()
       delete itsLocation;
 
     itsLocations.clear();
+    itsSortedLocations.clear();
+    itsNearTree.Clear();
     itsSize = 0;
   }
   catch (...)
