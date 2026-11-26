@@ -7,11 +7,13 @@
 
 #include "NFmiAreaMask.h"
 #include "NFmiAreaMaskHelperStructures.h"
+#include "NFmiBitmapAreaMask.h"
 #include "NFmiCalculationCondition.h"
 #include "NFmiFastQueryInfo.h"
 #include "NFmiGlobals.h"
 #include "NFmiInfoAreaMask.h"
 #include "NFmiInfoData.h"
+#include "NFmiLatLonArea.h"
 #include "NFmiMetTime.h"
 #include "NFmiParameterName.h"
 #include "NFmiPoint.h"
@@ -335,6 +337,37 @@ void simple_condition_stationary()
 
 // ----------------------------------------------------------------------
 
+// A point outside the grid of a bitmap mask used to wrap into another row
+
+void bitmap_mask_outside()
+{
+  // 10 x 10 points with a one degree spacing, only the bottom right point (29E 60N) is masked
+  NFmiLatLonArea area(NFmiPoint(20, 60), NFmiPoint(29, 69));
+  NFmiBitmapAreaMask mask(10, 10, &area, nullptr, nullptr, NFmiAreaMask::kNoValue);
+  mask.Mask(9, true);
+
+  if (!mask.IsMasked(NFmiPoint(29, 60)))
+    TEST_FAILED("29E 60N should be masked");
+  if (mask.IsMasked(NFmiPoint(28, 60)))
+    TEST_FAILED("28E 60N should not be masked");
+  if (mask.IsMasked(NFmiPoint(20, 61)))
+    TEST_FAILED("20E 61N should not be masked");
+
+  // One grid step west of the second row: column -1 of row 1 is the same index as column 9 of row 0
+  if (mask.IsMasked(NFmiPoint(19, 61)))
+    TEST_FAILED("19E 61N is outside the grid and should not be masked");
+  // One grid step east of the grid: column 10 of a row which does not exist
+  mask.Mask(20, true);
+  if (mask.IsMasked(NFmiPoint(30, 61)))
+    TEST_FAILED("30E 61N is outside the grid and should not be masked");
+  if (mask.MaskValue(NFmiPoint(19, 61)) != 0)
+    TEST_FAILED("The mask value of 19E 61N should be 0");
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+
 class tests : public tframe::tests
 {
   const char* error_message_prefix() const override { return "\n\t"; }
@@ -346,6 +379,7 @@ class tests : public tframe::tests
     TEST(gradient_y_near_edges);
     TEST(gradient_y_along_longitudes);
     TEST(simple_condition_stationary);
+    TEST(bitmap_mask_outside);
   }
 };
 

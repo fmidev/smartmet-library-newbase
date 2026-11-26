@@ -365,6 +365,9 @@ int NFmiBitmapAreaMask::LatLon2Index(const NFmiPoint& theLatLon) const
       auto y = static_cast<int>(round((itsGridYSize - 1) * itsArea->Height() * xyPoint.Y()));
       // pitää vielä kääntää
       y = static_cast<int>(round((itsGridYSize - 1) * itsArea->Height() - y));
+      // a point outside the grid must not wrap into another row
+      if (x < 0 || x >= itsGridXSize || y < 0 || y >= itsGridYSize)
+        return -1;
       int finalIndex = y * itsGridXSize + x;
       return finalIndex;
     }
