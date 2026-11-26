@@ -79,7 +79,13 @@ int DetectLegacyDatumClassId(const std::string &name, const Fmi::ProjInfo &proj)
     return kNFmiMercatorArea;
   }
   if (name == "stere")
+  {
+    // The legacy class does not work for a projection centred at the south pole
+    auto lat_0 = proj.getDouble("lat_0");
+    if (lat_0 && lat_0 == -90.0)
+      return kNFmiGdalArea;
     return kNFmiStereographicArea;
+  }
   if (name == "aeqd")
     return kNFmiEquiDistArea;
   if (name == "laea")
@@ -238,6 +244,11 @@ NFmiArea *Create(const Fmi::SpatialReference &theSR)
       auto clon = proj.getDouble("lon_0");
       auto clat = proj.getDouble("lat_0");
       auto tlat = proj.getDouble("lat_ts");
+      // PROJ uses lat_ts only at the poles, elsewhere the scale is true at the centre. That is
+      // true latitude 90 in the legacy class, which has no other choice when the centre is not
+      // the north pole. The south pole is not handled here at all.
+      if (clat && clat != 90.0)
+        return NFmiAreaTools::CreateLegacyStereographicArea(bl, tr, clon.value_or(0), *clat, 90);
       return NFmiAreaTools::CreateLegacyStereographicArea(
           bl, tr, clon.value_or(0), clat.value_or(90), tlat.value_or(60));
     }

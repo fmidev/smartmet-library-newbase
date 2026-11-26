@@ -410,6 +410,65 @@ void createnewarea_rect()
 
 // ----------------------------------------------------------------------
 
+// A stereographic projection which is not centred at the north pole used to get an area
+// whose every coordinate is 32700. The expected corners are from PROJ:
+// echo -500000 -500000 | proj -I -f %.5f +proj=stere ...
+
+void createfrombbox_stereographic()
+{
+  using NFmiStringTools::Convert;
+
+  struct Case
+  {
+    const char *proj;
+    double lon1, lat1, lon2, lat2;  // bottom left and top right corners
+  };
+
+  const Case cases[] = {
+      // oblique: PROJ ignores lat_ts, the scale is true at the centre
+      {"+proj=stere +lat_0=60 +lon_0=25 +R=6371220 +units=m +no_defs",
+       17.11190, 55.24424, 35.33136, 64.13528},
+      {"+proj=stere +lat_0=60 +lat_ts=60 +lon_0=25 +R=6371220 +units=m +no_defs",
+       17.11190, 55.24424, 35.33136, 64.13528},
+      // south pole
+      {"+proj=stere +lat_0=-90 +lat_ts=-71 +lon_0=0 +R=6371220 +units=m +no_defs",
+       -135, -83.47006, 45, -83.47006},
+      {"+proj=stere +lat_0=-90 +lon_0=0 +R=6371220 +units=m +no_defs",
+       -135, -83.64757, 45, -83.64757},
+      // north pole, as before
+      {"+proj=stere +lat_0=90 +lat_ts=60 +lon_0=20 +R=6371220 +units=m +no_defs",
+       -25, 83.19252, 155, 83.19252}};
+
+  for (const auto &c : cases)
+  {
+    std::unique_ptr<NFmiArea> area(NFmiArea::CreateFromBBox(
+        Fmi::SpatialReference(c.proj), NFmiPoint(-500000, -500000), NFmiPoint(500000, 500000)));
+
+    NFmiPoint bl = area->WorldXYToLatLon(NFmiPoint(-500000, -500000));
+    NFmiPoint tr = area->WorldXYToLatLon(NFmiPoint(500000, 500000));
+    if (std::abs(bl.X() - c.lon1) > 1e-4 || std::abs(bl.Y() - c.lat1) > 1e-4 ||
+        std::abs(tr.X() - c.lon2) > 1e-4 || std::abs(tr.Y() - c.lat2) > 1e-4)
+      TEST_FAILED(std::string(c.proj) + ": the corners should be " + Convert(c.lon1) + "," +
+                  Convert(c.lat1) + " and " + Convert(c.lon2) + "," + Convert(c.lat2) + ", not " +
+                  Convert(bl.X()) + "," + Convert(bl.Y()) + " and " + Convert(tr.X()) + "," +
+                  Convert(tr.Y()));
+
+    // and back
+    NFmiPoint xy = area->LatLonToWorldXY(NFmiPoint(c.lon1, c.lat1));
+    if (std::abs(xy.X() + 500000) > 10 || std::abs(xy.Y() + 500000) > 10)
+      TEST_FAILED(std::string(c.proj) + ": the bottom left corner should be at -500000,-500000," +
+                  " not " + Convert(xy.X()) + "," + Convert(xy.Y()));
+    NFmiPoint centre = area->ToXY(area->WorldXYToLatLon(NFmiPoint(0, 0)));
+    if (std::abs(centre.X() - 0.5) > 1e-6 || std::abs(centre.Y() - 0.5) > 1e-6)
+      TEST_FAILED(std::string(c.proj) + ": the centre should be at 0.5,0.5, not " +
+                  Convert(centre.X()) + "," + Convert(centre.Y()));
+  }
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+
 // The cone angle is not periodic, so the longitude difference from the central meridian
 // must be taken the short way around
 
@@ -600,6 +659,7 @@ class tests : public tframe::tests
     TEST(createfrombbox);
     TEST(createfrombbox_stored_corners);
     TEST(createnewarea_rect);
+    TEST(createfrombbox_stereographic);
     TEST(lcc_dateline);
   }
 };
