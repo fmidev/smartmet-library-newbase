@@ -712,7 +712,8 @@ std::time_t NewestFileTime(const std::list<std::string> &theFileList, const std:
   time_t newesttime = 0;
   for (const auto &f : theFileList)
   {
-    string filename = thePath + '/' + f;
+    // An empty path means the current directory, as in PatternFiles
+    string filename = (thePath.empty() ? f : thePath + '/' + f);
     if (FileReadable(filename))
     {
       time_t modtime = FileModificationTime(filename);
@@ -1507,6 +1508,8 @@ void CleanFilePattern(const std::string &theFilePattern,
   NFmiFileString fileString(theFilePattern);
   std::string path = fileString.Device().CharPtr();
   path += fileString.Path().CharPtr();
+  if (path.empty())
+    path = ".";  // a pattern without a directory part, as in PatternFiles
   if (!DirectoryExists(path))
     throw Fmi::Exception(BCP,
                          "NFmiFileSystem::CleanFilePattern - directory doesn't exist: " + path);

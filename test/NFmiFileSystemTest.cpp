@@ -454,6 +454,57 @@ void cleanfilepattern()
 
 // ----------------------------------------------------------------------
 /*!
+ * \brief Test pattern functions with a pattern without a directory part
+ */
+// ----------------------------------------------------------------------
+
+void pattern_without_directory()
+{
+  const std::string dir = "/tmp/NFmiFileSystemTestPatternDir";
+  system(("rm -rf " + dir + " && mkdir -p " + dir).c_str());
+
+  // Return to the original directory and remove the files even if the test fails
+  struct Restore
+  {
+    std::string cwd;
+    std::string dir;
+    ~Restore()
+    {
+      if (chdir(cwd.c_str()) == 0)
+        system(("rm -rf " + dir).c_str());
+    }
+  };
+  char buffer[4096];
+  if (getcwd(buffer, sizeof(buffer)) == nullptr)
+    TEST_FAILED("getcwd failed");
+  const Restore restore{buffer, dir};
+  if (chdir(dir.c_str()) != 0)
+    TEST_FAILED("Failed to change to directory " + dir);
+
+  for (int i = 1; i <= 5; i++)
+    system(("touch -d '2020-01-01 12:00:0" + std::to_string(i) + "' x" + std::to_string(i) +
+            ".tmp")
+               .c_str());
+
+  const auto newest = NFmiFileSystem::NewestPatternFileTime("*.tmp");
+  const auto expected = NFmiFileSystem::FileModificationTime("x5.tmp");
+  if (newest != expected)
+    TEST_FAILED("NewestPatternFileTime(\"*.tmp\") should be " + std::to_string(expected) +
+                ", not " + std::to_string(newest));
+
+  std::list<std::string> deleted;
+  NFmiFileSystem::CleanFilePattern("*.tmp", 2, &deleted);
+  if (deleted.size() != 3)
+    TEST_FAILED("CleanFilePattern(\"*.tmp\") should have deleted 3 files, not " +
+                NFmiStringTools::Convert(deleted.size()));
+  if (!NFmiFileSystem::FileExists("x4.tmp") || !NFmiFileSystem::FileExists("x5.tmp"))
+    TEST_FAILED("The two newest files x4.tmp and x5.tmp should have been kept");
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+/*!
  * \brief Test Directories
  */
 // ----------------------------------------------------------------------
@@ -566,6 +617,7 @@ class tests : public tframe::tests
     TEST(dirname);
     TEST(basename);
     TEST(patternfiles);
+    TEST(pattern_without_directory);
     TEST(copyfile);
     TEST(cleanfilepattern);
     TEST(directories);
