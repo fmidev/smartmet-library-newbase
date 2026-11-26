@@ -4965,6 +4965,8 @@ float GetValueAtHeight(NFmiDataMatrix<float> &theParValues,
       auto param = static_cast<FmiParameterName>(theInfo.Param().GetParamIdent());
       if (param == kFmiWindDirection || param == kFmiWaveDirection)
         value = static_cast<float>(NFmiInterpolation::ModLinear(1 - ratio, p1, p2, 360));
+      else if (param == kFmiWindVectorMS)
+        value = static_cast<float>(NFmiInterpolation::WindVector(1 - ratio, p1, p2));
       else
         value = ratio * p1 + (1 - ratio) * p2;
     }

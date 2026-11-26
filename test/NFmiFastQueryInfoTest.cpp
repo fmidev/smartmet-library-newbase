@@ -8,6 +8,7 @@
 #include "NFmiDataIdent.h"
 #include "NFmiFastQueryInfo.h"
 #include "NFmiGlobals.h"
+#include "NFmiInterpolation.h"
 #include "NFmiLevel.h"
 #include "NFmiLevelType.h"
 #include "NFmiMetTime.h"
@@ -1567,6 +1568,93 @@ void globalseam()
 }
 
 // ----------------------------------------------------------------------
+
+// A height cross section of the packed wind vector (speed * 100 + direction / 10) must interpolate
+// the wind, not the packed number. The model level winds and heights are from the MEPS test data
+// of the smartmet-test-data package.
+
+void crosssectionwindvector()
+{
+  using NFmiStringTools::Convert;
+
+  const std::string filename =
+      "/usr/share/smartmet/test/data/meps_ml/202610150000_meps_ml_helsinki.sqd";
+  NFmiQueryData meps(filename);
+  NFmiFastQueryInfo src(&meps);
+  src.First();
+  const unsigned long nlevels = src.SizeLevels();
+  std::vector<float> levels;
+  for (src.ResetLevel(); src.NextLevel();)
+    levels.push_back(src.Level()->LevelValue());
+
+  // Heights and packed wind vectors of the first time at the first 2x2 points
+  auto data =
+      TestQueryData::Create({kFmiGeomHeight, kFmiWindVectorMS}, 2, 2, 1, levels, kFmiHybridLevel);
+  NFmiFastQueryInfo info(data.get());
+  info.First();
+  for (unsigned long j = 0; j < 2; j++)
+    for (unsigned long i = 0; i < 2; i++)
+    {
+      src.LocationIndex(j * src.GridXNumber() + i);
+      info.LocationIndex(j * 2 + i);
+      for (unsigned long k = 0; k < nlevels; k++)
+      {
+        src.LevelIndex(k);
+        info.LevelIndex(k);
+        src.Param(kFmiGeomHeight);
+        info.Param(kFmiGeomHeight);
+        info.FloatValue(src.FloatValue());
+        src.Param(kFmiWindSpeedMS);
+        float ws = src.FloatValue();
+        src.Param(kFmiWindDirection);
+        float wd = src.FloatValue();
+        info.Param(kFmiWindVectorMS);
+        info.FloatValue(std::round(ws) * 100 + std::round(wd / 10));
+      }
+    }
+
+  // The first pair of adjacent levels at the first point whose speeds differ by an odd number,
+  // their packed mean has a direction over 360 degrees
+  info.Param(kFmiWindVectorMS);
+  info.LocationIndex(0);
+  float height = kFloatMissing;
+  float wv1 = 0;
+  float wv2 = 0;
+  for (unsigned long k = 0; k + 1 < nlevels && height == kFloatMissing; k++)
+  {
+    info.LevelIndex(k);
+    wv1 = info.FloatValue();
+    info.LevelIndex(k + 1);
+    wv2 = info.FloatValue();
+    if ((static_cast<int>(wv1) / 100 + static_cast<int>(wv2) / 100) % 2 != 0)
+    {
+      info.Param(kFmiGeomHeight);
+      info.LevelIndex(k);
+      float h1 = info.FloatValue();
+      info.LevelIndex(k + 1);
+      float h2 = info.FloatValue();
+      height = (h1 + h2) / 2;
+      info.Param(kFmiWindVectorMS);
+    }
+  }
+  if (height == kFloatMissing)
+    TEST_FAILED("No suitable levels found in " + filename);
+
+  info.First();
+  info.Param(kFmiWindVectorMS);
+  const std::vector<float> heights{height};
+  const std::vector<NFmiPoint> points{info.LatLon(0)};
+  NFmiDataMatrix<float> values = info.CrossSectionValues(TestQueryData::FirstTime(), heights, points);
+  const float value = values[0][0];
+  const float expected = static_cast<float>(NFmiInterpolation::WindVector(0.5, wv1, wv2));
+  if (std::abs(value - expected) > 1e-3)
+    TEST_FAILED("Wind vector between " + Convert(wv1) + " and " + Convert(wv2) + " at " +
+                Convert(height) + " m should be " + Convert(expected) + ", not " + Convert(value));
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
 /*!
  * The actual test suite
  */
@@ -1622,6 +1710,7 @@ class tests : public tframe::tests
     TEST(heightvalue_at_levels);
     TEST(heightvalue_missing_height);
     TEST(globalseam);
+    TEST(crosssectionwindvector);
   }
 };
 
