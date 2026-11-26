@@ -269,6 +269,9 @@ NFmiTransformList& NFmiTransformList::operator=(const NFmiTransformList& theList
     itsCurrentMaxIndex = theList.itsCurrentMaxIndex;
     itsInputValue = theList.itsInputValue;
     itsOutputValue = theList.itsOutputValue;
+    itsPreviousInputRangeIndex = theList.itsPreviousInputRangeIndex;
+    itsPreviousInputValue = theList.itsPreviousInputValue;
+    itsPreviousOutputValue = theList.itsPreviousOutputValue;
 
     return *this;
   }

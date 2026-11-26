@@ -42,11 +42,38 @@ void addmanymappings()
 }
 
 // ----------------------------------------------------------------------
+/*!
+ * \brief An assigned list does not return the cached result of its old mappings
+ */
+// ----------------------------------------------------------------------
+
+void assignment()
+{
+  NFmiTransformList a;
+  a.AddDataMapping(NFmiPoint(0, 0), NFmiPoint(10, 100));
+  NFmiTransformList b;
+  b.AddDataMapping(NFmiPoint(0, 0), NFmiPoint(10, 20));
+
+  double v = a.Transform(5);
+  if (std::abs(v - 50) > 1e-9)
+    TEST_FAILED("Transform(5) should be 50, got " + to_string(v));
+  a = b;
+  v = a.Transform(5);
+  if (std::abs(v - 10) > 1e-9)
+    TEST_FAILED("Transform(5) after assignment should be 10, got " + to_string(v));
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
 
 class tests : public tframe::tests
 {
   virtual const char *error_message_prefix() const { return "\n\t"; }
-  void test(void) { TEST(addmanymappings); }
+  void test(void)
+  {
+    TEST(addmanymappings);
+    TEST(assignment);
+  }
 };
 
 }  // namespace NFmiTransformListTest
