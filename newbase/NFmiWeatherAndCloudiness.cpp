@@ -2418,8 +2418,11 @@ bool NFmiWeatherAndCloudiness::SetToWeightedPeriod(NFmiQueryInfo *info,
     {
       {
         // jos lonlat annettu  pitää ottaa paikan mukaan interpoloitu
+        // The combined parameter is updated only when a value is read
         if (!locationMissing)
           newInfo->InterpolatedValue(theLonLat);
+        else
+          newInfo->FloatValue();
 
         const auto *weather =
             static_cast<const NFmiWeatherAndCloudiness *>(newInfo->CombinedParam());
@@ -2492,7 +2495,8 @@ bool NFmiWeatherAndCloudiness::SetToWeightedPeriod(NFmiQueryInfo *info,
     WeightedPeriodSums sums;
     float factor = NAN;
 
-    if (!newInfo->TimeToNearestStep(startTime) || !newInfo->TimeToNearestStep(endTime))
+    // The start time last, the loop below starts from the current time
+    if (!newInfo->TimeToNearestStep(endTime) || !newInfo->TimeToNearestStep(startTime))
     {
       delete newInfo;
       return false;
@@ -2503,8 +2507,11 @@ bool NFmiWeatherAndCloudiness::SetToWeightedPeriod(NFmiQueryInfo *info,
     {
       {
         // jos lonlat annettu  pitää ottaa paikan mukaan interpoloitu
+        // The combined parameter is updated only when a value is read
         if (!locationMissing)
           newInfo->InterpolatedValue(theLonLat);
+        else
+          newInfo->FloatValue();
 
         const auto *weather =
             static_cast<const NFmiWeatherAndCloudiness *>(newInfo->CombinedParam());

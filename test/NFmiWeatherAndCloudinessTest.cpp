@@ -6,8 +6,23 @@
 // ======================================================================
 
 #include "NFmiCombinedParam.h"
+#include "NFmiDataIdent.h"
+#include "NFmiFastQueryInfo.h"
 #include "NFmiGlobals.h"
+#include "NFmiGrid.h"
+#include "NFmiHPlaceDescriptor.h"
+#include "NFmiLatLonArea.h"
+#include "NFmiMetTime.h"
+#include "NFmiParamBag.h"
+#include "NFmiParamDescriptor.h"
 #include "NFmiParameterName.h"
+#include "NFmiPoint.h"
+#include "NFmiProducer.h"
+#include "NFmiQueryData.h"
+#include "NFmiQueryDataUtil.h"
+#include "NFmiTimeBag.h"
+#include "NFmiTimeDescriptor.h"
+#include "NFmiVPlaceDescriptor.h"
 #include "NFmiWeatherAndCloudiness.h"
 #include <regression/tframe.h>
 #include <algorithm>
@@ -15,6 +30,7 @@
 #include <initializer_list>
 #include <iostream>
 #include <iterator>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -275,6 +291,77 @@ void weighted_mean_reused()
 
 // ----------------------------------------------------------------------
 
+//! Weather data with seven hourly times: clear until the last two hours, which are overcast
+std::unique_ptr<NFmiQueryData> period_data()
+{
+  NFmiParamBag pbag;
+  NFmiWeatherAndCloudiness tmp(7.);
+  std::unique_ptr<NFmiDataIdent> weatherparam(tmp.CreateParam(NFmiProducer()));
+  pbag.Add(*weatherparam);
+  NFmiParamDescriptor pdesc(pbag);
+  NFmiMetTime t1(2020, 1, 1, 12, 0, 0, 60);
+  NFmiMetTime t2(2020, 1, 1, 18, 0, 0, 60);
+  NFmiTimeDescriptor tdesc(t1, NFmiTimeBag(t1, t2, 60));
+  NFmiLatLonArea area(NFmiPoint(20, 60), NFmiPoint(22, 62));
+  NFmiGrid grid(&area, 3, 3);
+  NFmiHPlaceDescriptor hdesc(grid);
+  NFmiVPlaceDescriptor vdesc;
+  NFmiQueryInfo qinfo(pdesc, tdesc, hdesc, vdesc, 7.);
+  std::unique_ptr<NFmiQueryData> data(NFmiQueryDataUtil::CreateEmptyData(qinfo));
+
+  NFmiFastQueryInfo info(data.get());
+  info.First();
+  for (info.ResetTime(); info.NextTime();)
+    for (info.ResetLocation(); info.NextLocation();)
+    {
+      NFmiWeatherAndCloudiness weather(7.);
+      weather.SubValue(info.TimeIndex() >= 5 ? 100 : 0, kFmiTotalCloudCover);
+      weather.SubValue(0, kFmiPrecipitation1h);
+      info.FloatValue(weather.TransformedFloatValue());
+    }
+  return data;
+}
+
+// The weighted period used only the last time step, and without a location nothing at all
+
+void weighted_period()
+{
+  auto data = period_data();
+  NFmiFastQueryInfo info(data.get());
+  info.First();
+  info.Param(kFmiTotalCloudCover);
+  info.TimeIndex(3);  // 15:00, the period of four hours is 13:00 - 17:00: 0, 0, 0, 0 and 100 %
+
+  // A period around the current time at a location
+
+  NFmiWeatherAndCloudiness weather(7.);
+  weather.SetToWeightedPeriod(&info, NFmiPoint(21, 61), 4, false, 1, 1, 1);
+  double value = weather.SubValue(kFmiTotalCloudCover);
+  if (value != 20)
+    TEST_FAILED("The mean cloudiness of 13-17 at a location should be 20, got " + str(value));
+
+  // Without a location the current grid point is used
+
+  info.LocationIndex(4);
+  value = info.TimePeriodFloatValue(4, 1, 1, 1);
+  if (value == kFloatMissing || value < 20 || value > 70)
+    TEST_FAILED("The cloudiness of 13-17 leaning to the maximum should be 20-70, got " +
+                str(value));
+
+  NFmiMetTime t1(2020, 1, 1, 13, 0, 0, 60);
+  NFmiMetTime t2(2020, 1, 1, 17, 0, 0, 60);
+  NFmiWeatherAndCloudiness weather2(7.);
+  weather2.SetToWeightedPeriod(&info, NFmiPoint(), t1, t2, false, 1, 1, 1);
+  value = weather2.SubValue(kFmiTotalCloudCover);
+  if (value != 20)
+    TEST_FAILED("The mean cloudiness of 13-17 at the current point should be 20, got " +
+                str(value));
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+
 class tests : public tframe::tests
 {
   const char* error_message_prefix() const override { return "\n\t"; }
@@ -287,6 +374,7 @@ class tests : public tframe::tests
     TEST(precipitation_form_classes);
     TEST(high_clouds_v7);
     TEST(weighted_mean_reused);
+    TEST(weighted_period);
   }
 };
 
