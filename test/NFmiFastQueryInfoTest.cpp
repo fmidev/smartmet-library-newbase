@@ -1369,6 +1369,127 @@ void heightvalue_missing_height()
 }
 
 // ----------------------------------------------------------------------
+
+// Between the last column (350E) and the first column (0E) of a global grid a value was
+// available at the time steps but not between them
+
+void globalseam()
+{
+  using NFmiStringTools::Convert;
+
+  NFmiParamBag pbag;
+  pbag.Add(NFmiDataIdent(NFmiParam(kFmiTemperature,
+                                   "linear",
+                                   kFloatMissing,
+                                   kFloatMissing,
+                                   kFloatMissing,
+                                   kFloatMissing,
+                                   "%.1f",
+                                   kLinearly)));
+  pbag.Add(NFmiDataIdent(NFmiParam(kFmiPressure,
+                                   "nearest",
+                                   kFloatMissing,
+                                   kFloatMissing,
+                                   kFloatMissing,
+                                   kFloatMissing,
+                                   "%.1f",
+                                   kNearestPoint)));
+  for (auto id : {kFmiWindDirection, kFmiWindSpeedMS})
+    pbag.Add(NFmiDataIdent(NFmiParam(
+        id, "wind", kFloatMissing, kFloatMissing, kFloatMissing, kFloatMissing, "%.1f", kLinearly)));
+  NFmiParamDescriptor pdesc(pbag);
+  NFmiMetTime t1 = TestQueryData::Time(0);
+  NFmiMetTime t2 = TestQueryData::Time(60);
+  NFmiTimeDescriptor tdesc(t1, NFmiTimeBag(t1, t2, 60));
+  NFmiLatLonArea area(NFmiPoint(0, -90), NFmiPoint(350, 90));
+  NFmiGrid grid(&area, 36, 19);
+  NFmiHPlaceDescriptor hdesc(grid);
+  NFmiVPlaceDescriptor vdesc;
+  NFmiQueryInfo qinfo(pdesc, tdesc, hdesc, vdesc);
+  std::unique_ptr<NFmiQueryData> data(NFmiQueryDataUtil::CreateEmptyData(qinfo));
+
+  // The value is 100 + longitude/10 + 10 * time index: 135 at 350E and 100 at 0E at the first time.
+  // The wind does not change in time.
+  NFmiFastQueryInfo info(data.get());
+  for (info.ResetParam(); info.NextParam();)
+    for (info.ResetTime(); info.NextTime();)
+      for (info.ResetLocation(); info.NextLocation();)
+      {
+        if (info.Param().GetParamIdent() == kFmiWindDirection)
+          info.FloatValue(info.LatLon().X() / 5 + info.LatLon().Y() / 9);
+        else if (info.Param().GetParamIdent() == kFmiWindSpeedMS)
+          info.FloatValue(3 + info.LatLon().X() / 50);
+        else
+          info.FloatValue(100 + info.LatLon().X() / 10 + 10 * info.TimeIndex());
+      }
+
+  const NFmiMetTime halftime = TestQueryData::Time(30);
+
+  info.First();
+  info.Param(kFmiTemperature);
+
+  float value = info.InterpolatedValue(NFmiPoint(352, 5), t1, 360);
+  if (std::abs(value - 128) > 1e-3)
+    TEST_FAILED("Temperature at 352E at the first time should be 128, not " + Convert(value));
+  value = info.InterpolatedValue(NFmiPoint(352, 5), halftime, 360);
+  if (std::abs(value - 133) > 1e-3)
+    TEST_FAILED("Temperature at 352E between the times should be 133, not " + Convert(value));
+  value = info.InterpolatedValue(NFmiPoint(-2.5, 5), halftime, 360);
+  if (std::abs(value - 113.75) > 1e-3)
+    TEST_FAILED("Temperature at 2.5W between the times should be 113.75, not " + Convert(value));
+  value = info.InterpolatedValue(NFmiPoint(345, 5), halftime, 360);
+  if (std::abs(value - 139.5) > 1e-3)
+    TEST_FAILED("Temperature at 345E between the times should be 139.5, not " + Convert(value));
+
+  // The wind direction is weighted with the speed. The result at the time step comes from
+  // the cached interpolation, which handles the seam.
+
+  info.Param(kFmiWindDirection);
+  float expected = info.InterpolatedValue(NFmiPoint(357, 5), t1, 360);
+  if (expected == kFloatMissing || expected < 0 || expected > 70)
+    TEST_FAILED("Wind direction at 357E at the first time should be 0...70, not " +
+                Convert(expected));
+  value = info.InterpolatedValue(NFmiPoint(357, 5), halftime, 360);
+  if (std::abs(value - expected) > 1e-3)
+    TEST_FAILED("Wind direction at 357E between the times should be " + Convert(expected) +
+                ", not " + Convert(value));
+
+  // A parameter which is not interpolated in space gets the value of the nearest column
+
+  info.Param(kFmiPressure);
+  float east = info.InterpolatedValue(NFmiPoint(350, 10), halftime, 360);
+  float west = info.InterpolatedValue(NFmiPoint(0, 10), halftime, 360);
+  if (east == kFloatMissing || west == kFloatMissing || east == west)
+    TEST_FAILED("Pressure at 350E and 0E should be different valid values");
+  value = info.InterpolatedValue(NFmiPoint(352, 9), halftime, 360);
+  if (value != east)
+    TEST_FAILED("Pressure at 352E between the times should be " + Convert(east) + ", not " +
+                Convert(value));
+  value = info.InterpolatedValue(NFmiPoint(358, 11), halftime, 360);
+  if (value != west)
+    TEST_FAILED("Pressure at 358E between the times should be " + Convert(west) + ", not " +
+                Convert(value));
+
+  // The same with the cached interpolation
+
+  NFmiTimeCache timecache = info.CalcTimeCache(halftime);
+  east = info.CachedInterpolation(info.CalcLocationCache(NFmiPoint(350, 10)), timecache);
+  west = info.CachedInterpolation(info.CalcLocationCache(NFmiPoint(0, 10)), timecache);
+  if (east == kFloatMissing || west == kFloatMissing || east == west)
+    TEST_FAILED("Cached pressure at 350E and 0E should be different valid values");
+  value = info.CachedInterpolation(info.CalcLocationCache(NFmiPoint(352, 9)), timecache);
+  if (value != east)
+    TEST_FAILED("Cached pressure at 352E between the times should be " + Convert(east) +
+                ", not " + Convert(value));
+  value = info.CachedInterpolation(info.CalcLocationCache(NFmiPoint(358, 11)), timecache);
+  if (value != west)
+    TEST_FAILED("Cached pressure at 358E between the times should be " + Convert(west) +
+                ", not " + Convert(value));
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
 /*!
  * The actual test suite
  */
@@ -1422,6 +1543,7 @@ class tests : public tframe::tests
     TEST(getinterpolatedlevel);
     TEST(heightvalue_at_levels);
     TEST(heightvalue_missing_height);
+    TEST(globalseam);
   }
 };
 

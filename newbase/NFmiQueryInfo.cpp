@@ -4946,7 +4946,11 @@ float NFmiQueryInfo::CachedInterpolation(const NFmiLocationCache &theLocationCac
         {
           if (theTimeCache.itsOffset > 0.5F)
             TimeIndex(theTimeCache.itsTimeIndex2);
-          value = FloatValue();
+          // between the last and the first column of a global grid there is no location index
+          if (theLocationCache.itsLocationIndex == gStretchedGlobalGridIndex)
+            value = CachedInterpolation(theLocationCache);
+          else
+            value = FloatValue();
         }
         else
         {
@@ -5371,6 +5375,62 @@ float NFmiQueryInfo::CornerInterpolatedValue(const NFmiMetTime &theTime,
 
 // ----------------------------------------------------------------------
 /*!
+ * \brief Time interpolated value between the last and the first column of a global grid
+ *
+ * \param theLocationCache A location for which CalcLocationCache has detected the seam
+ */
+// ----------------------------------------------------------------------
+
+float NFmiQueryInfo::GlobalWrapInterpolatedValue(const NFmiLocationCache &theLocationCache,
+                                                 const NFmiMetTime &theTime,
+                                                 int theMaxMinuteRange,
+                                                 FmiParameterName theParId,
+                                                 FmiInterpolationMethod theInterpolationMethod)
+{
+  const NFmiPoint &gpoint = theLocationCache.itsGridPoint;
+  const unsigned long xsize = Grid()->XNumber();
+  const unsigned long ysize = Grid()->YNumber();
+
+  if (theInterpolationMethod == kNearestPoint || theInterpolationMethod == kNoneInterpolation)
+  {
+    // the same choice of the grid point as in CachedInterpolation
+    double xFraction = gpoint.X() - static_cast<int>(gpoint.X());
+    unsigned long xInd = (xFraction > 0.5) ? 0 : xsize - 1;
+    auto yInd = static_cast<unsigned long>(round(gpoint.Y()));
+    LocationIndex(yInd * xsize + xInd);
+    return InterpolatedValue(theTime, theMaxMinuteRange);
+  }
+
+  // The corners in the order of GetCachedValues: bottom left, bottom right, top right, top left.
+  // The left ones are in the last column and the right ones in the first column.
+  const auto row = static_cast<unsigned long>(gpoint.Y());
+  const std::array<unsigned long, 4> rows{row, row, row + 1, row + 1};
+  const std::array<unsigned long, 4> columns{xsize - 1, 0, 0, xsize - 1};
+
+  std::array<float, 4> values{kFloatMissing, kFloatMissing, kFloatMissing, kFloatMissing};
+  std::array<float, 4> speeds{kFloatMissing, kFloatMissing, kFloatMissing, kFloatMissing};
+  for (std::size_t i = 0; i < values.size(); i++)
+  {
+    if (rows[i] >= ysize)
+      continue;
+    LocationIndex(rows[i] * xsize + columns[i]);
+    values[i] = InterpolatedValue(theTime, theMaxMinuteRange);
+    if (theParId == kFmiWindDirection)
+    {
+      // the direction is weighted with the speed as in CachedLocationInterpolatedValue
+      Param(kFmiWindSpeedMS);
+      speeds[i] = InterpolatedValue(theTime, theMaxMinuteRange);
+      Param(theParId);
+    }
+  }
+
+  if (theParId == kFmiWindDirection)
+    return ::InterpolateWindDir(speeds, values, gpoint);
+  return CachedLocationInterpolatedValue(values, theLocationCache, theInterpolationMethod, theParId);
+}
+
+// ----------------------------------------------------------------------
+/*!
  * \param theLatLonPoint Haluttu piste, mihin arvo halutaan.
  * \param theTime Haluttu aika, johon arvo halutaan.
  * \param theMaxMinuteRange Aika rajoitin aikainterpolointiin.
@@ -5415,6 +5475,13 @@ float NFmiQueryInfo::InterpolatedValue(const NFmiPoint &theLatLonPoint,
     NFmiPoint gpoint;
     if (!useGridInterpolation || !Location(theLatLonPoint, &gpoint))
     {
+      // The point may be between the last and the first column of a global grid
+      if (IsGrid() && !wcParam && interp != kByCombinedParam)
+      {
+        NFmiLocationCache locCache = CalcLocationCache(theLatLonPoint);
+        if (locCache.itsLocationIndex == gStretchedGlobalGridIndex)
+          return GlobalWrapInterpolatedValue(locCache, theTime, theMaxMinuteRange, param, interp);
+      }
       Location(theLatLonPoint);
       return InterpolatedValue(theTime, theMaxMinuteRange);
     }

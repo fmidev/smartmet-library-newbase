@@ -677,6 +677,11 @@ class NFmiQueryInfo
                                  // maailman reunaan, koska sen arvot ovat samoja kuin 1.
                                  // sarakkeessa, tällöin tämä on true.
   bool DoGlobalWrapFix(const NFmiPoint &theGridPoint) const;
+  float GlobalWrapInterpolatedValue(const NFmiLocationCache &theLocationCache,
+                                    const NFmiMetTime &theTime,
+                                    int theMaxMinuteRange,
+                                    FmiParameterName theParId,
+                                    FmiInterpolationMethod theInterpolationMethod);
 
   // friends
   friend class NFmiDB;
