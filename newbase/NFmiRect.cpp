@@ -395,6 +395,8 @@ NFmiRect NFmiRect::Intersection(const NFmiRect& theRect) const
     double top = Top() > theRect.Top() ? Top() : theRect.Top();
     double right = Right() < theRect.Right() ? Right() : theRect.Right();
     double bottom = Bottom() < theRect.Bottom() ? Bottom() : theRect.Bottom();
+    if (left > right || top > bottom)
+      return {};  // disjoint rectangles: an empty rectangle
     return NFmiRect(left, top, right, bottom);
   }
   catch (...)
