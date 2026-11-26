@@ -21,6 +21,7 @@
 #include <gis/CoordinateMatrix.h>
 #include <macgyver/Exception.h>
 #include <macgyver/Hash.h>
+#include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <fstream>
@@ -1025,11 +1026,20 @@ void NFmiGrid::CalcLatlonCachePoints(NFmiGrid &theTargetGrid,
     unsigned long targetSizeX = theTargetGrid.XNumber();
     unsigned long targetSizeY = theTargetGrid.YNumber();
     theLocationCache.Resize(targetSizeX, targetSizeY);
+
+    // Points inside the grid are at most half a cell diagonal from the nearest grid point, the
+    // limit is 100 km or a full cell diagonal for coarse grids
+    double maxDistance = 100 * 1000;
+    if (itsArea && sourceSizeX > 1 && sourceSizeY > 1)
+      maxDistance = std::max(maxDistance,
+                             std::hypot(itsArea->WorldXYWidth() / (sourceSizeX - 1),
+                                        itsArea->WorldXYHeight() / (sourceSizeY - 1)));
+
     for (theTargetGrid.Reset(); theTargetGrid.Next();)
     {
       NFmiLocationCache locCache;
       NFmiPoint latlon(theTargetGrid.LatLon());
-      if (NearestLatLon(latlon.X(), latlon.Y(), 100 * 1000, &locCache.itsGridPoint))
+      if (NearestLatLon(latlon.X(), latlon.Y(), maxDistance, &locCache.itsGridPoint))
       {
         locCache.itsLocationIndex = Index();
         locCache.CalcIsInterpolationNeeded(sourceSizeX, sourceSizeY);

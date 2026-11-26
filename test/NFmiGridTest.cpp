@@ -10,6 +10,7 @@
 #include "NFmiGrid.h"
 #include "NFmiPoint.h"
 #include "NFmiLatLonArea.h"
+#include "NFmiDataMatrix.h"
 #include "NFmiDataPool.h"
 #include "NFmiFileSystem.h"
 #include <cstdio>
@@ -155,6 +156,48 @@ void interpolateoutside()
 
 // ----------------------------------------------------------------------
 /*!
+ * \brief CalcLatlonCachePoints must accept all points inside a coarse source grid
+ */
+// ----------------------------------------------------------------------
+
+void calclatloncachepoints()
+{
+  using NFmiStringTools::Convert;
+
+  // A 5 degree source grid (550 km between rows), a 1 degree target grid extending
+  // 2 degrees east of the source grid
+  NFmiLatLonArea sourceArea(NFmiPoint(0, 50), NFmiPoint(20, 70));
+  NFmiGrid source(&sourceArea, 5, 5);
+  NFmiLatLonArea targetArea(NFmiPoint(0, 50), NFmiPoint(22, 70));
+  NFmiGrid target(&targetArea, 23, 21);
+
+  NFmiDataMatrix<NFmiLocationCache> cache;
+  source.CalcLatlonCachePoints(target, cache);
+
+  for (unsigned long j = 0; j < 21; j++)
+    for (unsigned long i = 0; i < 23; i++)
+    {
+      const auto& loc = cache[i][j];
+      const std::string where = Convert(i) + "," + Convert(50 + j);
+      if (i <= 20)
+      {
+        if (loc.NoValue())
+          TEST_FAILED("Target point " + where + " inside the source grid was rejected");
+        if (std::abs(loc.itsGridPoint.X() - i / 5.0) > 1e-6 ||
+            std::abs(loc.itsGridPoint.Y() - j / 5.0) > 1e-6)
+          TEST_FAILED("Target point " + where + " should be at source grid point " +
+                      Convert(i / 5.0) + "," + Convert(j / 5.0) + ", not " +
+                      Convert(loc.itsGridPoint.X()) + "," + Convert(loc.itsGridPoint.Y()));
+      }
+      else if (!loc.NoValue())
+        TEST_FAILED("Target point " + where + " outside the source grid was accepted");
+    }
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+/*!
  * The actual test suite
  */
 // ----------------------------------------------------------------------
@@ -226,6 +269,7 @@ class tests : public tframe::tests
     TEST(gridtextdata);
     TEST(xytogrid);
     TEST(interpolateoutside);
+    TEST(calclatloncachepoints);
   }
 };
 
