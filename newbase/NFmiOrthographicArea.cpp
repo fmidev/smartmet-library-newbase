@@ -321,11 +321,11 @@ const NFmiPoint NFmiOrthographicArea::WorldXYToLatLon(const NFmiPoint &theXY) co
     double sinc = sin(c);
     double cosc = cos(c);
 
-    double lon = itsLon0 + atan(x * sinc / (xyDist * itsCosLat0 * cosc - y * itsSinLat0 * sinc));
+    double lon = itsLon0 + atan2(x * sinc, xyDist * itsCosLat0 * cosc - y * itsSinLat0 * sinc);
     double lat =
         asin(MunFmiMin(1, MunFmiMax(-1, cosc * itsSinLat0 + (y * sinc * itsCosLat0) / xyDist)));
 
-    return NFmiPoint(FmiDeg(lon), FmiDeg(lat));
+    return NFmiPoint(NFmiLongitude(FmiDeg(lon), PacificView()).Value(), FmiDeg(lat));
   }
   catch (...)
   {
