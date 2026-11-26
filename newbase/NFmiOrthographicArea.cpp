@@ -461,13 +461,29 @@ double NFmiOrthographicArea::AzimuthAngle() const
 
 // ----------------------------------------------------------------------
 
-NFmiArea *NFmiOrthographicArea::NewArea(const NFmiPoint & /* theBottomLeftLatLon */,
-                                        const NFmiPoint & /* theTopRightLatLon */,
-                                        bool /* allowPacificFix */) const
+NFmiArea *NFmiOrthographicArea::NewArea(const NFmiPoint &theBottomLeftLatLon,
+                                        const NFmiPoint &theTopRightLatLon,
+                                        bool allowPacificFix) const
 {
   try
   {
-    return nullptr;
+    if (allowPacificFix)
+    {
+      PacificPointFixerData fixedPointData =
+          NFmiArea::PacificPointFixer(theBottomLeftLatLon, theTopRightLatLon);
+      return new NFmiOrthographicArea(fixedPointData.itsBottomLeftLatlon,
+                                      fixedPointData.itsTopRightLatlon,
+                                      itsAzimuthAngle,
+                                      TopLeft(),
+                                      BottomRight(),
+                                      fixedPointData.fIsPacific);
+    }
+    return new NFmiOrthographicArea(theBottomLeftLatLon,
+                                    theTopRightLatLon,
+                                    itsAzimuthAngle,
+                                    TopLeft(),
+                                    BottomRight(),
+                                    PacificView());
   }
   catch (...)
   {

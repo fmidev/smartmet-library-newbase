@@ -226,6 +226,25 @@ void create_gnomonic()
 
 // ----------------------------------------------------------------------
 /*!
+ * \brief Test NFmiAreaFactory::Create() for a centred orthographic area
+ */
+// ----------------------------------------------------------------------
+
+void create_orthographic_centered()
+{
+  const std::string def = "orthographic:25,60,1:400,400";
+  std::shared_ptr<NFmiArea> area(NFmiAreaFactory::Create(def));
+  if (!area)
+    TEST_FAILED("Failed to create " + def + ": null area");
+  NFmiPoint center = area->ToLatLon(area->XYArea().Center());
+  if (std::abs(center.X() - 25) > 0.01 || std::abs(center.Y() - 60) > 0.01)
+    TEST_FAILED("The centre of " + def + " should be 25,60, got " + std::to_string(center.X()) +
+                "," + std::to_string(center.Y()));
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+/*!
  * \brief Test NFmiAreaFactory::Create() for equidist projections
  */
 // ----------------------------------------------------------------------
@@ -677,6 +696,7 @@ class tests : public tframe::tests
     TEST(create_mercator);
     TEST(create_stereographic);
     TEST(create_gnomonic);
+    TEST(create_orthographic_centered);
     TEST(create_equidist);
     TEST(create_tmerc);
     TEST(create_latvia_stereographic_proj);
