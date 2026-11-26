@@ -357,7 +357,7 @@ double NFmiLagrange::L(
     for (int j = 0; j < n; j++)
     {
       if (x == xi[j])
-        return 0.0;  // Trying to interpolate at control (or "observed") point!
+        return (j == i ? 1.0 : 0.0);  // At a control (or "observed") point
 
       if (j != i)
         fraction *= (x - xi[j]);
