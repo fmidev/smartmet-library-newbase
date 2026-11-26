@@ -63,6 +63,25 @@ void replacedirectory()
 }
 
 // ----------------------------------------------------------------------
+/*!
+ * \brief Test Extension() ignores dots in directory names
+ */
+// ----------------------------------------------------------------------
+
+void extension()
+{
+  NFmiFileString str{NFmiString("/data/v1.2/file")};
+  if (string(str.Extension().CharPtr()) != "")
+    TEST_FAILED("Extension of /data/v1.2/file should be empty, not " +
+                string(str.Extension().CharPtr()));
+  NFmiFileString str2{NFmiString("/data/v1.2/file.sqd")};
+  if (string(str2.Extension().CharPtr()) != "sqd")
+    TEST_FAILED("Extension of /data/v1.2/file.sqd should be sqd, not " +
+                string(str2.Extension().CharPtr()));
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
 
 class tests : public tframe::tests
 {
@@ -71,6 +90,7 @@ class tests : public tframe::tests
   {
     TEST(changescandinavian);
     TEST(replacedirectory);
+    TEST(extension);
   }
 };
 

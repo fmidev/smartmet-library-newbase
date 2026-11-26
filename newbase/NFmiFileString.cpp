@@ -123,7 +123,7 @@ NFmiString NFmiFileString::Extension() const
     unsigned char find[2] = ".";
 
     last = SearchLast(find);
-    if (last)
+    if (last && HasExtension())
       return GetChars(last + 1, GetLen() - last);
     return "";  // jos last oli 0, ei löytynyt .-merkkiä  ja ei ole extensiota
   }
