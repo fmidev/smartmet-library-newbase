@@ -4642,6 +4642,13 @@ float NFmiFastQueryInfo::HeightValue(float theHeight)
       fUseSubParam = false;
 
       float firstHeightValue = FindFirstHeightValue();
+      if (theHeight == firstHeightValue && firstHeightValue != kFloatMissing)
+      {
+        // exactly at the first level
+        ParamIndex(oldParamIndex);
+        fUseSubParam = oldFSubParamUsed;
+        return FloatValue();
+      }
       // huom! isUnder on true myös jos P == 1. painearvo
       bool isUnder = theHeight <= firstHeightValue;
       //		if((fHeightParamIsRising && isUnder) || (!(fHeightParamIsRising ||
@@ -4656,6 +4663,13 @@ float NFmiFastQueryInfo::HeightValue(float theHeight)
                                               // leveleita (>20 ?) ja käyttäisi binary searchia
         {
           float heightValue = fHeightValueAvailable ? FloatValue() : itsHeightLevelDataHeights[i];
+          if (heightValue == theHeight && heightValue != kFloatMissing)
+          {
+            // exactly at a level, the search below does not find the first and the last level
+            ParamIndex(oldParamIndex);
+            fUseSubParam = oldFSubParamUsed;
+            return FloatValue();
+          }
           if (heightValue != kFloatMissing)
             isUnderNow = theHeight < heightValue;
           if (isUnderNow !=

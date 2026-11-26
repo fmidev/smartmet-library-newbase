@@ -1271,6 +1271,55 @@ void getinterpolatedlevel()
 }
 
 // ----------------------------------------------------------------------
+
+//! Height level data with the given heights, the temperature is ten times the height
+std::unique_ptr<NFmiQueryData> heightleveldata(const std::vector<float>& heights)
+{
+  auto data = TestQueryData::Create({kFmiTemperature}, 2, 2, 1, heights, kFmiHeight);
+  NFmiFastQueryInfo info(data.get());
+  info.First();
+  for (info.ResetLevel(); info.NextLevel();)
+    for (info.ResetLocation(); info.NextLocation();)
+      info.FloatValue(10 * heights[info.LevelIndex()]);
+  return data;
+}
+
+// A height equal to the first or the last level used to give a missing value
+
+void heightvalue_at_levels()
+{
+  using NFmiStringTools::Convert;
+
+  const std::vector<std::vector<float>> levelsets = {{50, 100, 200}, {200, 100, 50}};
+  const std::vector<float> heights = {50, 75, 100, 150, 200};
+
+  for (const auto& levels : levelsets)
+  {
+    auto data = heightleveldata(levels);
+    NFmiFastQueryInfo info(data.get());
+    info.First();
+    const std::string order = (levels[0] < levels[1] ? "rising" : "descending");
+
+    for (auto height : heights)
+    {
+      float value = info.HeightValue(height);
+      if (value != 10 * height)
+        TEST_FAILED("HeightValue(" + Convert(height) + ") should be " + Convert(10 * height) +
+                    " for " + order + " levels, not " + Convert(value));
+    }
+    for (float height : {49.F, 201.F})
+    {
+      float value = info.HeightValue(height);
+      if (value != kFloatMissing)
+        TEST_FAILED("HeightValue(" + Convert(height) + ") should be missing for " + order +
+                    " levels, not " + Convert(value));
+    }
+  }
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
 /*!
  * The actual test suite
  */
@@ -1322,6 +1371,7 @@ class tests : public tframe::tests
     TEST(eastedge);
     TEST(valuesbetweentimes);
     TEST(getinterpolatedlevel);
+    TEST(heightvalue_at_levels);
   }
 };
 
