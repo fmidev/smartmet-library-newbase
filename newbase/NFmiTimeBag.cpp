@@ -209,7 +209,18 @@ bool NFmiTimeBag::SetCurrent(const NFmiMetTime &theTime)
   try
   {
     auto resolutionInMinutes = static_cast<long>(itsResolution);
-    assert(resolutionInMinutes);
+    if (resolutionInMinutes == 0)
+    {
+      // A bag without a resolution has only its first time
+      if (theTime == itsFirstTime)
+      {
+        itsCurrentTime = itsFirstTime;
+        itsIndex = 0;
+        return true;
+      }
+      itsIndex = -1;
+      return false;
+    }
     int diffFromFirstTimeInMinutes = theTime.DifferenceInMinutes(itsFirstTime);
     if (diffFromFirstTimeInMinutes >= 0 && (diffFromFirstTimeInMinutes % resolutionInMinutes == 0))
     {
@@ -636,7 +647,7 @@ std::istream &NFmiTimeBag::Read(std::istream &file)
     long mins = itsResolution;
     long periodlength = itsLastTime.DifferenceInMinutes(itsFirstTime);
 
-    if (periodlength != 0 && periodlength % mins != 0)
+    if (periodlength != 0 && (mins == 0 || periodlength % mins != 0))
       throw Fmi::Exception(BCP, "Invalid time resolution in NFmiTimeBag");
 
     Reset();

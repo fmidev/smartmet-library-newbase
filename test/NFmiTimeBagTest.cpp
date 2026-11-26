@@ -15,6 +15,7 @@
 #include "NFmiTimePeriod.h"
 #include <regression/tframe.h>
 #include <iostream>
+#include <sstream>
 #include <string>
 
 using namespace std;
@@ -214,6 +215,51 @@ void timelist_equality()
 
 // ----------------------------------------------------------------------
 
+// A zero resolution used to end in a division by zero
+
+void zero_resolution()
+{
+  // In a file: different first and last times with resolution 0
+  {
+    std::istringstream input("2020 1 1 12 0 0\n2020 1 1 18 0 0\n0 0 0 0 0 0 0\n");
+    NFmiTimeBag bag;
+    try
+    {
+      input >> bag;
+      TEST_FAILED("Reading a time bag with resolution 0 should throw");
+    }
+    catch (const std::exception&)
+    {
+    }
+  }
+
+  // The same first and last time is a valid bag of one time
+  {
+    std::istringstream input("2020 1 1 12 0 0\n2020 1 1 12 0 0\n0 0 0 0 0 0 0\n");
+    NFmiTimeBag bag;
+    input >> bag;
+    if (bag.GetSize() != 1)
+      TEST_FAILED("A time bag with one time should have size 1");
+  }
+
+  // A bag of one time may have the resolution 0: Next() gives the time once
+  {
+    NFmiTimeBag bag(t(5, 0), t(5, 0), NFmiTimePerioid(0));
+    if (!bag.Next() || bag.CurrentTime() != t(5, 0))
+      TEST_FAILED("Next should give the only time of the bag");
+    if (bag.SetCurrent(t(5, 3)))
+      TEST_FAILED("SetCurrent should fail for a time which is not in a bag of one time");
+    if (!bag.SetCurrent(t(5, 0)))
+      TEST_FAILED("SetCurrent should succeed for the only time of the bag");
+    if (bag.CurrentTime() != t(5, 0) || bag.CurrentIndex() != 0)
+      TEST_FAILED("The current time should be the only time of the bag");
+  }
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+
 class tests : public tframe::tests
 {
   const char* error_message_prefix() const override { return "\n\t"; }
@@ -224,6 +270,7 @@ class tests : public tframe::tests
     TEST(nearest_time);
     TEST(intersection_and_prune);
     TEST(timelist_equality);
+    TEST(zero_resolution);
   }
 };
 
