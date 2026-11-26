@@ -317,6 +317,13 @@ bool NFmiLocationFinder::AddFileOfOptionalType(const NFmiString& theFileName, bo
       if (line[0] == '#' || line.substr(0, 2) == "//" || line.size() < 6)
         continue;
 
+      // A line may end in a comment after the coordinates ("Oulu<TAB>25.5<TAB>64.9  //source",
+      // qdpress Name2LongLat.txt); drop it, else the strict coordinate parser rejects the field
+
+      const auto comment = line.find("//");
+      if (comment != string::npos)
+        line.erase(comment);
+
       // Split the line from white spaces into a vector
 
       vector<string>::size_type firstCoord = 0;

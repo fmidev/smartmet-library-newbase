@@ -70,6 +70,36 @@ void optional_unix()
 
 // ----------------------------------------------------------------------
 /*!
+ * Lines of the press format may end in a comment after the coordinates, e.g.
+ * "Inari\t27.19\t68.91 //jarven lounaiskolkka" (qdpress Name2LongLat.txt); the comment must not
+ * make the coordinate invalid.
+ */
+// ----------------------------------------------------------------------
+
+void optional_trailing_comments()
+{
+  NFmiLocationFinder finder;
+
+  if (!finder.AddFile("data/name2longlat.unix", true, true))
+    TEST_FAILED("Failed to read test data");
+
+  NFmiPoint p = finder.Find("Inari");
+  if (p != NFmiPoint(27.19, 68.91))
+    TEST_FAILED("Found wrong coordinates for Inari: " + tostr(p));
+
+  p = finder.Find("Kevo");
+  if (p != NFmiPoint(27.01, 69.71))
+    TEST_FAILED("Found wrong coordinates for Kevo: " + tostr(p));
+
+  p = finder.Find("Uudenkaupungin_kulma");
+  if (p != NFmiPoint(21.35, 60.68))
+    TEST_FAILED("Found wrong coordinates for Uudenkaupungin_kulma: " + tostr(p));
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+/*!
  * The actual test suite
  */
 // ----------------------------------------------------------------------
@@ -81,6 +111,7 @@ class tests : public tframe::tests
   {
     TEST(optional_windows);
     TEST(optional_unix);
+    TEST(optional_trailing_comments);
   }
 };
 
