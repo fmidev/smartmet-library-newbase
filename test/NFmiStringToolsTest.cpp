@@ -608,6 +608,10 @@ void suffix()
     TEST_FAILED("Failed to extract suffix of foobar");
   if ((tmp = Suffix("foobar.")) != "")
     TEST_FAILED("Failed to extract suffix of foobar.");
+  if ((tmp = Suffix("/data/v1.2/file")) != "")
+    TEST_FAILED("Suffix of /data/v1.2/file should be empty, not " + tmp);
+  if ((tmp = Suffix("/data/v1.2/file.sqd")) != "sqd")
+    TEST_FAILED("Suffix of /data/v1.2/file.sqd should be sqd, not " + tmp);
 
   TEST_PASSED();
 }

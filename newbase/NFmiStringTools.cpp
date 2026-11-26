@@ -1168,7 +1168,7 @@ std::string Suffix(const std::string& theFile)
   try
   {
     string::size_type pos = theFile.rfind('.');
-    if (pos == string::npos)
+    if (pos == string::npos || theFile.find('/', pos) != string::npos)
       return "";
     return theFile.substr(pos + 1);
   }
