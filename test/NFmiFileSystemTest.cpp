@@ -52,6 +52,15 @@ void filecomplete(void)
   if (result != "../newbase/NFmiFileSystem.cpp")
     TEST_FAILED("Should have found NFmiFileSystem.cpp from ../test:../source");
 
+  // An empty element in the search path used to mean the root directory
+  result = FileComplete("etc", ":/nonexistent");
+  if (result != "etc")
+    TEST_FAILED("Should not have found etc from an empty search path element, got " + result);
+
+  result = FileComplete("NFmiFileSystem.cpp", "::../newbase:");
+  if (result != "../newbase/NFmiFileSystem.cpp")
+    TEST_FAILED("Should have found NFmiFileSystem.cpp from ::../newbase:, got " + result);
+
   TEST_PASSED();
 }
 

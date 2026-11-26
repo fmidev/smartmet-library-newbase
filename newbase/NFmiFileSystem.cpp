@@ -263,6 +263,9 @@ string FileComplete(const string& theFile, const string& theSearchPath)
 
   for (auto name : paths)
   {
+    // An empty element has no last character, and "/" + file would be searched from the root
+    if (name.empty())
+      continue;
     const char lastchar = name[name.size() - 1];
     if (lastchar != '/' && lastchar != '\\')
       name += '/';
