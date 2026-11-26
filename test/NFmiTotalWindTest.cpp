@@ -167,6 +167,27 @@ void raw_gust_missing()
 
 // ----------------------------------------------------------------------
 
+// Mean() has no gust: in version 7 the 4 bit missing value 15 used to be stored as 1.5 m/s
+
+void mean_gust()
+{
+  for (double version : {6., 7.})
+  {
+    NFmiTotalWind wind1(90, 5, kFmiDirectionAndSpeed, version, 9);
+    NFmiTotalWind wind2(90, 7, kFmiDirectionAndSpeed, version, 11);
+    wind1.Mean(wind2, 0.5F);
+    if (wind1.SubValue(kFmiWindSpeedMS) != 6)
+      TEST_FAILED("The mean of 5 and 7 m/s should be 6 m/s in version " + str(version) + ", got " +
+                  str(wind1.SubValue(kFmiWindSpeedMS)));
+    if (wind1.SubValue(kFmiHourlyMaximumGust) != kFloatMissing)
+      TEST_FAILED("The gust of a mean wind should be missing in version " + str(version) +
+                  ", got " + str(wind1.SubValue(kFmiHourlyMaximumGust)));
+  }
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+
 class tests : public tframe::tests
 {
   const char* error_message_prefix() const override { return "\n\t"; }
@@ -178,6 +199,7 @@ class tests : public tframe::tests
     TEST(packing);
     TEST(missing_values);
     TEST(raw_gust_missing);
+    TEST(mean_gust);
   }
 };
 

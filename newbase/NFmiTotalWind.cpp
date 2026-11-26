@@ -955,7 +955,8 @@ NFmiTotalWind *NFmiTotalWind::Mean(const NFmiTotalWind &theTotalWind, float fact
                                (1 - factor),
                                factor,
                                WindSpeedMissingValue()));
-    this->SetWindGust(kT4BitMissing);
+    // 15 is the missing value in version 6 only, in version 7 it would be 1.5 m/s
+    this->SetWindGust(itsInfoVersion >= 7. ? kWindGustV7Missing : kT4BitMissing);
     return this;
   }
   catch (...)
