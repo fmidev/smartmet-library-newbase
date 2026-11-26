@@ -805,7 +805,7 @@ bool NFmiDataPool::WriteTextData(unsigned long theNumber, const char *theFileNam
       return false;
 
     for (unsigned long i = 0; i < theNumber; i++)
-      out << itsData[i];
+      out << itsData[i] << '\n';
 
     out.close();
 

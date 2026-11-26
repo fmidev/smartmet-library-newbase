@@ -9,6 +9,8 @@
 #include "NFmiAreaFactory.h"
 #include "NFmiGrid.h"
 #include "NFmiPoint.h"
+#include "NFmiFileSystem.h"
+#include <cstdio>
 #include <regression/tframe.h>
 #include <cmath>
 #include <iostream>
@@ -49,11 +51,37 @@ void gridtolatlon()
  * The actual test suite
  */
 // ----------------------------------------------------------------------
+/*!
+ * \brief Data written by NFmiDataPool::WriteTextData can be read back
+ */
+// ----------------------------------------------------------------------
+
+void datapooltextdata()
+{
+  std::vector<float> values{1.5, 2, 30, 4.25};
+  NFmiDataPool pool;
+  pool.Init(4, values.data());
+  std::string tmpfile = NFmiFileSystem::TemporaryFile("/tmp");
+  bool ok = pool.WriteTextData(4, tmpfile.c_str());
+  NFmiDataPool pool2;
+  ok = ok && pool2.ReadTextData(4, tmpfile.c_str());
+  std::remove(tmpfile.c_str());
+  if (!ok)
+    TEST_FAILED("Writing or reading the text data failed");
+  for (unsigned long i = 0; i < 4; i++)
+    if (pool2.IndexFloatValue(i) != values[i])
+      TEST_FAILED("Value " + std::to_string(i) + " should be " + std::to_string(values[i]) +
+                  ", not " + std::to_string(pool2.IndexFloatValue(i)));
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
 
 class tests : public tframe::tests
 {
   virtual const char* error_message_prefix() const { return "\n\t"; }
   void test(void) { TEST(gridtolatlon); }
+    TEST(datapooltextdata);
 };
 
 }  // namespace NFmiGridTest
