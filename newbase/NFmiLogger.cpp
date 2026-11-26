@@ -462,7 +462,7 @@ void NFmiLogger::RemoveLevel(Level theRemovedLevel)
 {
   try
   {
-    itsUsedLoggingLevels ^= theRemovedLevel;
+    itsUsedLoggingLevels &= ~theRemovedLevel;
   }
   catch (...)
   {
