@@ -62,6 +62,7 @@ Requires: geos313
 #TestRequires: smartmet-library-gis-devel >= 26.10.16
 #TestRequires: smartmet-library-macgyver-devel >= 26.10.16
 #TestRequires: smartmet-library-macgyver >= 26.10.17
+#TestRequires: smartmet-test-data >= 26.10.30
 #TestRequires: smartmet-library-gis >= 26.10.17
 #TestRequires: smartmet-library-regression
 #TestRequires: smartmet-timezones
