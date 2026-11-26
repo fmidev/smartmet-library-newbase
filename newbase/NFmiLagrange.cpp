@@ -442,7 +442,7 @@ double NFmiLagrange::Interpolate(double s, double t)
 
       for (j = 0; j < itsSn; j++)
       {
-        sum += itsYij[itsTn * i + j] * itsLs[j] * itsLt[i];
+        sum += itsYij[itsSn * i + j] * itsLs[j] * itsLt[i];
       }
     }
 

@@ -43,11 +43,38 @@ void interpolate1d()
 }
 
 // ----------------------------------------------------------------------
+/*!
+ * \brief 2D interpolation with a different number of s and t nodes
+ */
+// ----------------------------------------------------------------------
+
+void interpolate2d()
+{
+  // y[i][j] = s[j] + 10 * t[i] with 3 s nodes and 2 t nodes
+  const double s[] = {0, 1, 2};
+  const double t[] = {0, 1};
+  double y[6];
+  for (int i = 0; i < 2; i++)
+    for (int j = 0; j < 3; j++)
+      y[3 * i + j] = s[j] + 10 * t[i];
+  NFmiLagrange lagrange(s, t, y, 3, 2);
+
+  double v = lagrange.Interpolate(1.5, 0.5);
+  if (std::abs(v - 6.5) > 1e-9)
+    TEST_FAILED("Value at 1.5,0.5 should be 6.5, got " + to_string(v));
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
 
 class tests : public tframe::tests
 {
   virtual const char *error_message_prefix() const { return "\n\t"; }
-  void test(void) { TEST(interpolate1d); }
+  void test(void)
+  {
+    TEST(interpolate1d);
+    TEST(interpolate2d);
+  }
 };
 
 }  // namespace NFmiLagrangeTest
