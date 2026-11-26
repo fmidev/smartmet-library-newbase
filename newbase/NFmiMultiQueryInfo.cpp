@@ -586,9 +586,15 @@ bool NFmiMultiQueryInfo::TimeToNearestStep(const NFmiMetTime &theTime,
         return true;
       }
 
-      // tässä pitäisi olla vielä else haara, joka tarkistaa kelpaako aika jos se on listan
-      // ulkopuolöella, mutta tarpeeksi lähellä
-      return false;
+      // The last step is the nearest and the previous one, if it is close enough
+      if (theDirection == kForward || itsMultiIndexes.empty())
+        return false;
+      const auto last = itsMultiIndexes.size() - 1;
+      if (std::abs(theTime.DifferenceInMinutes(itsMultiIndexes[last].valid_time)) >
+          theTimeRangeInMinutes)
+        return false;
+      TimeIndex(last);
+      return true;
     }
 
     if (theDirection == kBackward && theTime < pos->valid_time)

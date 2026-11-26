@@ -832,6 +832,18 @@ void multifile_time()
   if (std::abs(values[1][1] - 145) > 0.001)
     TEST_FAILED("Values(14:30) should be 145, not " + Convert(values[1][1]));
 
+  // Nearest step after the last time, within and outside the allowed range
+  if (!mqi.TimeToNearestStep(TestQueryData::Time(200), kCenter, 60) ||
+      mqi.ValidTime() != TestQueryData::Time(180))
+    TEST_FAILED("Nearest step to 15:20 within 60 minutes should be 15:00");
+  if (!mqi.TimeToNearestStep(TestQueryData::Time(200), kBackward, 60) ||
+      mqi.ValidTime() != TestQueryData::Time(180))
+    TEST_FAILED("Previous step to 15:20 within 60 minutes should be 15:00");
+  if (mqi.TimeToNearestStep(TestQueryData::Time(200), kCenter, 10))
+    TEST_FAILED("There should be no step within 10 minutes of 15:20");
+  if (mqi.TimeToNearestStep(TestQueryData::Time(200), kForward, 60))
+    TEST_FAILED("There should be no step after 15:20");
+
   TEST_PASSED();
 }
 
