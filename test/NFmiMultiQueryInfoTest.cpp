@@ -847,6 +847,39 @@ void multifile_time()
   TEST_PASSED();
 }
 
+// Wind direction time interpolation must not need wind speeds
+
+void multifile_winddirection()
+{
+  using NFmiStringTools::Convert;
+
+  // Direction 80 at 12 and 170 at 13 in the first data, without wind speeds
+  auto data1 = TestQueryData::Create({kFmiWindDirection}, 2, 2, 2);
+  auto data2 =
+      TestQueryData::Create({kFmiWindDirection}, 2, 2, 1, {}, kFmiPressureLevel, false, 120);
+
+  std::vector<std::shared_ptr<NFmiFastQueryInfo> > infos;
+  infos.push_back(std::make_shared<NFmiFastQueryInfo>(data1.get()));
+  infos.push_back(std::make_shared<NFmiFastQueryInfo>(data2.get()));
+  for (auto &info : infos)
+  {
+    info->First();
+    for (info->ResetTime(); info->NextTime();)
+      for (info->ResetLocation(); info->NextLocation();)
+        info->FloatValue(80.0F + 90 * (info->ValidTime().GetHour() - 12));
+    info->First();
+  }
+
+  NFmiMultiQueryInfo mqi(infos);
+  mqi.First();
+  mqi.Param(kFmiWindDirection);
+  float value = mqi.InterpolatedValue(TestQueryData::Time(30), 360);
+  if (std::abs(value - 125) > 0.01)
+    TEST_FAILED("Wind direction at 12:30 should be 125, not " + Convert(value));
+
+  TEST_PASSED();
+}
+
 // ----------------------------------------------------------------------
 /*!
  * The actual test suite
@@ -882,6 +915,7 @@ class tests : public tframe::tests
     TEST(multifile_overlapping);
     TEST(multifile_grid_interpolation);
     TEST(multifile_time);
+    TEST(multifile_winddirection);
   }
 };
 

@@ -87,6 +87,10 @@ class NFmiProducer;
 // datan 1. ja viimeisestä sarakkeesta.
 static const unsigned long gStretchedGlobalGridIndex = static_cast<unsigned long>(-2);
 
+// NFmiInterpolation::WindInterpolator::Direction is the weighted mean of unit vectors, the speed
+// only has to be valid. Wind directions are interpolated without wind speeds.
+static const double kUnitWindSpeed = 1;
+
 #if 0
 // ----------------------------------------------------------------------
 /*!
@@ -3789,14 +3793,11 @@ float NFmiQueryInfo::InterpolateTimeBagValues(float theCurrentValue,
 
   // muuten lineaarinen interpolointi
   if (param == kFmiWindDirection)
-  {  // tehdään wind-dir laskut WD ja WS avulla jolloin interpolointi on parempaa
-    Param(kFmiWindSpeedMS);  // asetetaan parametriksi väliaikaisesti tuulennopeus
-    float ws1 = PeekTimeValue(backwardOffset);
-    float ws2 = PeekTimeValue(forwardOffset);
-    Param(kFmiWindDirection);  // palautetaan tuulensuunta takaisin parametriksi
+  {
+    // The direction is the mean of unit vectors, the wind speed is not needed
     NFmiInterpolation::WindInterpolator windInterpolator;
-    windInterpolator.operator()(ws1, value1, offset1);
-    windInterpolator.operator()(ws2, value2, (1 - offset1));
+    windInterpolator.operator()(kUnitWindSpeed, value1, offset1);
+    windInterpolator.operator()(kUnitWindSpeed, value2, (1 - offset1));
     // meitä kiinnostaa vain tuulen suunta (tämä pitää tehdä jotenkin fiksummin)
     return static_cast<float>(windInterpolator.Direction());
   }
@@ -4171,17 +4172,11 @@ float NFmiQueryInfo::InterpolatedValueBetweenTimes(const NFmiMetTime &theTime,
     if (Param().GetParamIdent() != kFmiWindDirection)
       return Interpolate(Param(), theTime, time1, time2, value1, value2);
 
-    // tehdään wind-dir laskut WD ja WS avulla jolloin interpolointi on parempaa
-    Param(kFmiWindSpeedMS);  // asetetaan parametriksi väliaikaisesti tuulennopeus
-    TimeIndex(index1);  // otetaan 1. tuulen nopeus samalta ajalta kuin vastaava tuulen suunta
-    float ws1 = FloatValue();
-    TimeIndex(index2);  // otetaan 2. tuulen nopeus samalta ajalta kuin vastaava tuulen suunta
-    float ws2 = FloatValue();
-    Param(kFmiWindDirection);  // palautetaan tuulensuunta takaisin parametriksi
+    // The direction is the mean of unit vectors, the wind speed is not needed
     NFmiInterpolation::WindInterpolator windInterpolator;
     float offset1 = CalcTimeOffsetToLastTime(theTime, time1, time2);
-    windInterpolator.operator()(ws1, value1, offset1);
-    windInterpolator.operator()(ws2, value2, (1 - offset1));
+    windInterpolator.operator()(kUnitWindSpeed, value1, offset1);
+    windInterpolator.operator()(kUnitWindSpeed, value2, (1 - offset1));
     // meitä kiinnostaa vain tuulen suunta (tämä pitää tehdä jotenkin fiksummin)
     return static_cast<float>(windInterpolator.Direction());
   }
@@ -4683,19 +4678,18 @@ float InterpolateTotalWind(std::array<float, 4> &theValues,
   }
 }
 
-float InterpolateWindDir(std::array<float, 4> &theWSvalues,
-                                std::array<float, 4> &theWDvalues,
-                                const NFmiPoint &theGridPoint)
+float InterpolateWindDir(std::array<float, 4> &theWDvalues, const NFmiPoint &theGridPoint)
 {
   try
   {
+    // The direction is the mean of unit vectors, the wind speed is not needed
     double dx = theGridPoint.X() - floor(theGridPoint.X());
     double dy = theGridPoint.Y() - floor(theGridPoint.Y());
     NFmiInterpolation::WindInterpolator windInterpolator;
-    windInterpolator.operator()(theWSvalues[0], theWDvalues[0], (1 - dx) * (1 - dy));
-    windInterpolator.operator()(theWSvalues[1], theWDvalues[1], dx *(1 - dy));
-    windInterpolator.operator()(theWSvalues[2], theWDvalues[2], dx *dy);
-    windInterpolator.operator()(theWSvalues[3], theWDvalues[3], (1 - dx) * dy);
+    windInterpolator.operator()(kUnitWindSpeed, theWDvalues[0], (1 - dx) * (1 - dy));
+    windInterpolator.operator()(kUnitWindSpeed, theWDvalues[1], dx *(1 - dy));
+    windInterpolator.operator()(kUnitWindSpeed, theWDvalues[2], dx *dy);
+    windInterpolator.operator()(kUnitWindSpeed, theWDvalues[3], (1 - dx) * dy);
 
     return static_cast<float>(windInterpolator.Direction());  // meitä kiinnostaa vain tuulen suunta
     // (tämä pitää tehdä jotenkin fiksummin)
@@ -4769,12 +4763,8 @@ float NFmiQueryInfo::CachedLocationInterpolatedValue(std::array<float, 4> &theVa
       // return InterpolatedValueForCombinedParam(gpoint, xShift, yShift);  // pitääkö nämäkin ottaa
       // erikseen huomioon???
       if (theParId == kFmiWindDirection)
-      {  // tehdään wind-dir laskut WD ja WS avulla jolloin interpolointi on parempaa
-        Param(kFmiWindSpeedMS);  // asetetaan parametriksi väliaikaisesti tuulennopeus
-        std::array<float, 4> WSvalues{};
-        GetCachedValues(theLocationCache, WSvalues);
-        Param(theParId);  // palautetaan tuulensuunta takaisin parametriksi
-        value = ::InterpolateWindDir(WSvalues, theValues, gpoint);
+      {
+        value = ::InterpolateWindDir(theValues, gpoint);
       }
       else if (theParId == kFmiWindVectorMS)
       {
@@ -4854,18 +4844,11 @@ float NFmiQueryInfo::CachedLinearTimeInterpolatedValue(float theValue1,
 {
   float offset = theTimeCache.itsOffset;
   if (theParId == kFmiWindDirection)
-  {  // tehdään wind-dir laskut WD ja WS avulla jolloin interpolointi on parempaa
-    unsigned long oldTimeIndex = TimeIndex();
-    Param(kFmiWindSpeedMS);  // asetetaan parametriksi väliaikaisesti tuulennopeus
-    TimeIndex(theTimeCache.itsTimeIndex1);
-    float ws1 = FloatValue();
-    TimeIndex(theTimeCache.itsTimeIndex2);
-    float ws2 = FloatValue();
-    TimeIndex(oldTimeIndex);
-    Param(kFmiWindDirection);  // palautetaan tuulensuunta takaisin parametriksi
+  {
+    // The direction is the mean of unit vectors, the wind speed is not needed
     NFmiInterpolation::WindInterpolator windInterpolator;
-    windInterpolator.operator()(ws1, theValue1, (1 - offset));
-    windInterpolator.operator()(ws2, theValue2, offset);
+    windInterpolator.operator()(kUnitWindSpeed, theValue1, (1 - offset));
+    windInterpolator.operator()(kUnitWindSpeed, theValue2, offset);
     return static_cast<float>(windInterpolator.Direction());  // meitä kiinnostaa vain tuulen
     // suunta (tämä pitää tehdä
     // jotenkin fiksummin)
@@ -5300,28 +5283,15 @@ float NFmiQueryInfo::CornerInterpolatedValue(const NFmiMetTime &theTime,
   float topLeftValue = InterpolatedValue(theTime, theMaxMinuteRange);
 
   if (param == kFmiWindDirection)
-  {  // tehdään wind-dir laskut WD ja WS avulla jolloin interpolointi on parempaa
-    Param(kFmiWindSpeedMS);  // asetetaan parametriksi väliaikaisesti tuulennopeus
-    float tlWS = InterpolatedValue(theTime, theMaxMinuteRange);  // aloitetaan top-leftistä
-                                                                 // ja haetaan kaikki nurkat
-                                                                 // move-komennoilla
-    if (movedRight)
-      MoveRight(1);
-    float trWS = InterpolatedValue(theTime, theMaxMinuteRange);  // top-right
-    if (movedUp)
-      MoveDown(1);
-    float brWS = InterpolatedValue(theTime, theMaxMinuteRange);  // bottom-right
-    if (movedRight)
-      MoveLeft(1);
-    float blWS = InterpolatedValue(theTime, theMaxMinuteRange);  // bottom-left
-    Param(kFmiWindDirection);  // palautetaan tuulensuunta takaisin parametriksi
+  {
+    // The direction is the mean of unit vectors, the wind speed is not needed
     double dx = gpoint.X() - floor(gpoint.X());
     double dy = gpoint.Y() - floor(gpoint.Y());
     NFmiInterpolation::WindInterpolator windInterpolator;
-    windInterpolator.operator()(blWS, bottomLeftValue, (1 - dx) * (1 - dy));
-    windInterpolator.operator()(brWS, bottomRightValue, dx * (1 - dy));
-    windInterpolator.operator()(trWS, topRightValue, dx * dy);
-    windInterpolator.operator()(tlWS, topLeftValue, (1 - dx) * dy);
+    windInterpolator.operator()(kUnitWindSpeed, bottomLeftValue, (1 - dx) * (1 - dy));
+    windInterpolator.operator()(kUnitWindSpeed, bottomRightValue, dx * (1 - dy));
+    windInterpolator.operator()(kUnitWindSpeed, topRightValue, dx * dy);
+    windInterpolator.operator()(kUnitWindSpeed, topLeftValue, (1 - dx) * dy);
 
     theValue = static_cast<float>(windInterpolator.Direction());  // meitä kiinnostaa vain
     // tuulen suunta (tämä pitää
@@ -5408,24 +5378,16 @@ float NFmiQueryInfo::GlobalWrapInterpolatedValue(const NFmiLocationCache &theLoc
   const std::array<unsigned long, 4> columns{xsize - 1, 0, 0, xsize - 1};
 
   std::array<float, 4> values{kFloatMissing, kFloatMissing, kFloatMissing, kFloatMissing};
-  std::array<float, 4> speeds{kFloatMissing, kFloatMissing, kFloatMissing, kFloatMissing};
   for (std::size_t i = 0; i < values.size(); i++)
   {
     if (rows[i] >= ysize)
       continue;
     LocationIndex(rows[i] * xsize + columns[i]);
     values[i] = InterpolatedValue(theTime, theMaxMinuteRange);
-    if (theParId == kFmiWindDirection)
-    {
-      // the direction is weighted with the speed as in CachedLocationInterpolatedValue
-      Param(kFmiWindSpeedMS);
-      speeds[i] = InterpolatedValue(theTime, theMaxMinuteRange);
-      Param(theParId);
-    }
   }
 
   if (theParId == kFmiWindDirection)
-    return ::InterpolateWindDir(speeds, values, gpoint);
+    return ::InterpolateWindDir(values, gpoint);
   return CachedLocationInterpolatedValue(
       values, theLocationCache, theInterpolationMethod, theParId);
 }

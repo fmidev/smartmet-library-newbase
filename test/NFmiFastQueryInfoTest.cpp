@@ -1109,6 +1109,77 @@ void cachedwinddirection()
   TEST_PASSED();
 }
 
+// Wind direction interpolation must not need wind speeds
+
+void winddirectionwithoutspeed()
+{
+  using NFmiStringTools::Convert;
+
+  // Without a wind speed parameter, with missing wind speeds, and the same with a time list
+  for (int variant = 0; variant < 4; variant++)
+  {
+    std::vector<FmiParameterName> params{kFmiWindDirection};
+    if (variant % 2 == 1)
+      params.push_back(kFmiWindSpeedMS);
+    const bool timelist = (variant >= 2);
+    auto data = TestQueryData::Create(params, 2, 2, 2, {}, kFmiPressureLevel, timelist);
+    NFmiFastQueryInfo info(data.get());
+    const std::string name =
+        std::string(variant % 2 == 1 ? "with missing speeds" : "without speed") +
+        (timelist ? " (time list)" : "");
+
+    // Directions 80 and 100 in the columns at the first time, 170 and 190 at the second time
+    info.First();
+    info.Param(kFmiWindDirection);
+    for (info.ResetTime(); info.NextTime();)
+      for (info.ResetLocation(); info.NextLocation();)
+        info.FloatValue(80.0F + 20 * (info.LocationIndex() % 2) + 90 * info.TimeIndex());
+
+    const NFmiMetTime t1 = TestQueryData::Time(0);
+    const NFmiMetTime halftime = TestQueryData::Time(30);
+    const NFmiPoint middle(20.5, 60.5);
+
+    info.First();
+    info.Param(kFmiWindDirection);
+
+    // Time interpolation at a grid point: between 80 and 170
+    float value = info.InterpolatedValue(halftime);
+    if (std::abs(value - 125) > 0.01)
+      TEST_FAILED("Time interpolated direction " + name + " should be 125, not " + Convert(value));
+    NFmiTimeCache timecache = info.CalcTimeCache(halftime);
+    value = info.CachedInterpolation(timecache);
+    if (std::abs(value - 125) > 0.01)
+      TEST_FAILED("Cached time interpolated direction " + name + " should be 125, not " +
+                  Convert(value));
+
+    // Space interpolation at the first time: between 80 and 100
+    info.TimeIndex(0);
+    value = info.InterpolatedValue(middle);
+    if (std::abs(value - 90) > 0.01)
+      TEST_FAILED("Space interpolated direction " + name + " should be 90, not " + Convert(value));
+    value = info.CachedInterpolation(info.CalcLocationCache(middle));
+    if (std::abs(value - 90) > 0.01)
+      TEST_FAILED("Cached space interpolated direction " + name + " should be 90, not " +
+                  Convert(value));
+    value = info.InterpolatedValue(middle, t1, 360);
+    if (std::abs(value - 90) > 0.01)
+      TEST_FAILED("Interpolated direction " + name + " at the first time should be 90, not " +
+                  Convert(value));
+
+    // Both: between 80, 100, 170 and 190
+    value = info.InterpolatedValue(middle, halftime, 360);
+    if (std::abs(value - 135) > 0.01)
+      TEST_FAILED("Interpolated direction " + name + " between the times should be 135, not " +
+                  Convert(value));
+    value = info.CachedInterpolation(info.CalcLocationCache(middle), timecache);
+    if (std::abs(value - 135) > 0.01)
+      TEST_FAILED("Cached interpolated direction " + name + " between the times should be 135, " +
+                  "not " + Convert(value));
+  }
+
+  TEST_PASSED();
+}
+
 // Interpolation on the east edge of the grid must use the last column only
 
 void eastedge()
@@ -1447,7 +1518,7 @@ void globalseam()
   if (std::abs(value - 139.5) > 1e-3)
     TEST_FAILED("Temperature at 345E between the times should be 139.5, not " + Convert(value));
 
-  // The wind direction is weighted with the speed. The result at the time step comes from
+  // The wind direction is the mean of unit vectors. The result at the time step comes from
   // the cached interpolation, which handles the seam.
 
   info.Param(kFmiWindDirection);
@@ -1540,6 +1611,7 @@ class tests : public tframe::tests
     TEST(interpolatedvalue);
     TEST(classid);
     TEST(infoversion);
+    TEST(winddirectionwithoutspeed);
     TEST(flightroutevalues);
     TEST(activateparam);
     TEST(getleveltovec);

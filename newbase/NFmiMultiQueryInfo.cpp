@@ -732,16 +732,12 @@ float NFmiMultiQueryInfo::InterpolatedValue(const NFmiMetTime &theTime,
     {
       case kFmiWindDirection:
       {
-        Param(kFmiWindSpeedMS);  // asetetaan parametriksi väliaikaisesti tuulennopeus
-        TimeIndex(idx1);  // otetaan 1. tuulen nopeus samalta ajalta kuin vastaava tuulen suunta
-        float ws1 = FloatValue();
-        TimeIndex(idx2);  // otetaan 2. tuulen nopeus samalta ajalta kuin vastaava tuulen suunta
-        float ws2 = FloatValue();
-        Param(kFmiWindDirection);  // palautetaan tuulensuunta takaisin parametriksi
+        // The direction is the mean of unit vectors, the wind speed is not needed
+        const double unitSpeed = 1;
         NFmiInterpolation::WindInterpolator windInterpolator;
         float offset1 = CalcTimeOffsetToLastTime(theTime, time1, time2);
-        windInterpolator.operator()(ws1, value1, offset1);
-        windInterpolator.operator()(ws2, value2, (1 - offset1));
+        windInterpolator.operator()(unitSpeed, value1, offset1);
+        windInterpolator.operator()(unitSpeed, value2, (1 - offset1));
         return static_cast<float>(windInterpolator.Direction());
       }
       default:
