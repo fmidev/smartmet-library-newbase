@@ -333,6 +333,18 @@ void join()
       TEST_FAILED("Failed to join 1,2,3");
   }
 
+  // Empty words at the start used to be dropped
+  {
+    vector<string> input{"", "b"};
+    if (Join(input, ",") != ",b")
+      TEST_FAILED("Joining '' and 'b' should give ',b', not '" + Join(input, ",") + "'");
+
+    input = {"", "", "c", ""};
+    if (Join(input, ",") != ",,c,")
+      TEST_FAILED("Joining '', '', 'c' and '' should give ',,c,', not '" + Join(input, ",") +
+                  "'");
+  }
+
   TEST_PASSED();
 }
 
