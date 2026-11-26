@@ -8,6 +8,7 @@
 #include "NFmiMetTime.h"
 #include "NFmiStaticTime.h"
 #include "NFmiString.h"
+#include "NFmiTimePeriod.h"
 #include <macgyver/DateTime.h>
 #include <macgyver/LocalDateTime.h>
 #include <regression/tframe.h>
@@ -117,6 +118,46 @@ void implicit_conversion()
 }
 
 // ----------------------------------------------------------------------
+
+// Stepping back by months over the turn of the year gave a wrong month
+
+void previousmettime_months()
+{
+  struct Case
+  {
+    short year, month;
+    long months;
+    short expectedYear, expectedMonth;
+  };
+  const Case cases[] = {{2020, 2, 3, 2019, 11},
+                        {2020, 1, 2, 2019, 11},
+                        {2020, 3, 5, 2019, 10},
+                        {2020, 1, 1, 2019, 12},
+                        {2020, 12, 12, 2019, 12},
+                        {2020, 6, 3, 2020, 3}};
+
+  for (const auto& c : cases)
+  {
+    NFmiMetTime t(c.year, c.month, 15, 12, 0, 0, 60);
+    t.PreviousMetTime(NFmiTimePerioid(0, c.months, 0, 0, 0, 0));
+    if (t.GetYear() != c.expectedYear || t.GetMonth() != c.expectedMonth)
+      TEST_FAILED(std::to_string(c.year) + "-" + std::to_string(c.month) + " minus " +
+                  std::to_string(c.months) + " months should be " +
+                  std::to_string(c.expectedYear) + "-" + std::to_string(c.expectedMonth) +
+                  ", not " + std::to_string(t.GetYear()) + "-" + std::to_string(t.GetMonth()));
+
+    // and forwards back to the start
+    t.NextMetTime(NFmiTimePerioid(0, c.months, 0, 0, 0, 0));
+    if (t.GetYear() != c.year || t.GetMonth() != c.month)
+      TEST_FAILED(std::to_string(c.expectedYear) + "-" + std::to_string(c.expectedMonth) +
+                  " plus " + std::to_string(c.months) + " months should be " +
+                  std::to_string(c.year) + "-" + std::to_string(c.month) + ", not " +
+                  std::to_string(t.GetYear()) + "-" + std::to_string(t.GetMonth()));
+  }
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
 /*!
  * The actual test suite
  */
@@ -131,6 +172,7 @@ class tests : public tframe::tests
     TEST(implicit_conversion);
     TEST(construct_from_ptime);
     TEST(construct_from_local_date_time);
+    TEST(previousmettime_months);
   }
 };
 

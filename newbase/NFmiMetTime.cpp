@@ -471,7 +471,7 @@ void NFmiMetTime::PreviousMetTime(const NFmiTimePerioid &thePerioid)
       if ((GetMonth() - thePerioid.Month()) <= 0)
       {
         SetYear(short(GetYear() - thePerioid.Year() - 1));
-        SetMonth(short(12 - GetMonth() + thePerioid.Month()));
+        SetMonth(short(12 + GetMonth() - thePerioid.Month()));
         return;
       }
 
