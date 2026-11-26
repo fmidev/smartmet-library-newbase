@@ -192,6 +192,7 @@ double NFmiSimpleConditionPart::PressureValue(double thePressure,
     if (!itsMask2)
       return value1;
 
+    doTimeInterp = ::UseTimeInterpolation(isMask2StationaryData, true);
     double value2 = ::GetPressureValue(itsMask2, thePressure, theCalculationParams, doTimeInterp);
     return ::CalculateValue(value1, value2, itsCalculationOperator);
   }
@@ -211,6 +212,7 @@ double NFmiSimpleConditionPart::HeightValue(double theHeight,
     if (!itsMask2)
       return value1;
 
+    doTimeInterp = ::UseTimeInterpolation(isMask2StationaryData, true);
     double value2 = ::GetHeightValue(itsMask2, theHeight, theCalculationParams, doTimeInterp);
     return ::CalculateValue(value1, value2, itsCalculationOperator);
   }

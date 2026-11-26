@@ -16,6 +16,7 @@
 #include "NFmiParameterName.h"
 #include "NFmiPoint.h"
 #include "NFmiQueryData.h"
+#include "NFmiSimpleCondition.h"
 #include "TestQueryData.h"
 #include <regression/tframe.h>
 #include <cmath>
@@ -264,6 +265,76 @@ void gradient_y_along_longitudes()
 
 // ----------------------------------------------------------------------
 
+// Surface data in a condition of a vertical function: the second mask used the stationary
+// flag of the first one
+
+void simple_condition_stationary()
+{
+  // Ordinary surface data with a value changing in time: 10 and 20
+  auto modeldata = TestQueryData::Create({kFmiTemperature}, 3, 3, 2);
+  // Stationary data (for example topography) has one time, which is not the calculation time
+  auto stationarydata = TestQueryData::Create({kFmiPressure}, 3, 3, 1, {}, kFmiPressureLevel,
+                                              false, -6000);
+  std::shared_ptr<NFmiFastQueryInfo> modelinfo(new NFmiFastQueryInfo(modeldata.get()));
+  std::shared_ptr<NFmiFastQueryInfo> stationaryinfo(new NFmiFastQueryInfo(stationarydata.get()));
+  modelinfo->First();
+  for (modelinfo->ResetTime(); modelinfo->NextTime();)
+    for (modelinfo->ResetLocation(); modelinfo->NextLocation();)
+      modelinfo->FloatValue(10 * (modelinfo->TimeIndex() + 1));
+  stationaryinfo->First();
+  for (stationaryinfo->ResetLocation(); stationaryinfo->NextLocation();)
+    stationaryinfo->FloatValue(3);
+  modelinfo->First();
+  stationaryinfo->First();
+
+  std::shared_ptr<NFmiAreaMask> modelmask(new NFmiInfoAreaMask(NFmiCalculationCondition(),
+                                                               NFmiAreaMask::kInfo,
+                                                               NFmiInfoData::kViewable,
+                                                               modelinfo,
+                                                               kFmiBadParameter,
+                                                               NFmiAreaMask::kNoValue));
+  std::shared_ptr<NFmiAreaMask> stationarymask(new NFmiInfoAreaMask(NFmiCalculationCondition(),
+                                                                    NFmiAreaMask::kInfo,
+                                                                    NFmiInfoData::kStationary,
+                                                                    stationaryinfo,
+                                                                    kFmiBadParameter,
+                                                                    NFmiAreaMask::kNoValue));
+
+  NFmiMetTime time = TestQueryData::Time(30);
+  NFmiCalculationParams params(NFmiPoint(21, 61), 4, time, 0);
+
+  // T - topo and topo - T between the time steps
+  NFmiSimpleConditionPart part1(modelmask, NFmiAreaMask::Sub, stationarymask);
+  part1.Initialize();
+  NFmiSimpleConditionPart part2(stationarymask, NFmiAreaMask::Sub, modelmask);
+  part2.Initialize();
+
+  double value = part1.Value(params, true);
+  if (value != 12)
+    TEST_FAILED("Value of T - topo should be 12, not " + str(value));
+  value = part2.Value(params, true);
+  if (value != -12)
+    TEST_FAILED("Value of topo - T should be -12, not " + str(value));
+
+  value = part1.PressureValue(850, params);
+  if (value != 12)
+    TEST_FAILED("PressureValue of T - topo should be 12, not " + str(value));
+  value = part2.PressureValue(850, params);
+  if (value != -12)
+    TEST_FAILED("PressureValue of topo - T should be -12, not " + str(value));
+
+  value = part1.HeightValue(1000, params);
+  if (value != 12)
+    TEST_FAILED("HeightValue of T - topo should be 12, not " + str(value));
+  value = part2.HeightValue(1000, params);
+  if (value != -12)
+    TEST_FAILED("HeightValue of topo - T should be -12, not " + str(value));
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+
 class tests : public tframe::tests
 {
   const char* error_message_prefix() const override { return "\n\t"; }
@@ -274,6 +345,7 @@ class tests : public tframe::tests
     TEST(vertical_find_height_missing);
     TEST(gradient_y_near_edges);
     TEST(gradient_y_along_longitudes);
+    TEST(simple_condition_stationary);
   }
 };
 
