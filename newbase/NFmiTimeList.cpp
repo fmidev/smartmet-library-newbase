@@ -474,6 +474,7 @@ bool NFmiTimeList::Index(int theIndex) const
     if (IndexOk(theIndex))
     {
       itsIndex = theIndex;
+      itsIsReset = false;
       return true;
     }
     return false;
@@ -605,6 +606,7 @@ bool NFmiTimeList::Find(const NFmiMetTime &theTime)
       if (theTime == *(*pos))  // tässä pitää vielä tarkistaa löytyikö varmasti oikea aika!
       {
         itsIndex = std::distance(itsVectorList.begin(), pos);
+        itsIsReset = false;
         return true;
       }
     }
@@ -657,6 +659,7 @@ bool NFmiTimeList::FindNearestTime(const NFmiMetTime &theTime,
     {
       // Searched time was found from time-vector
       itsIndex = CalcTimeListIndex(firstNotLess);
+      itsIsReset = false;
       return true;
     }
 
@@ -792,6 +795,7 @@ bool NFmiTimeList::CheckFoundTimeIter(const std::vector<NFmiMetTime*>::iterator&
     if (IsSearchedTimeInRange(foundTimeIter, theTime, theTimeRangeInMinutes))
     {
       itsIndex = CalcTimeListIndex(foundTimeIter);
+      itsIsReset = false;
       return true;
     }
 
@@ -954,6 +958,7 @@ int NFmiTimeList::FindNearestTimes(const NFmiMetTime &theTime,
   try
   {
     int oldIndex = itsIndex;
+    bool oldIsReset = itsIsReset;
     int returnIndex = -1;
     if (FindNearestTime(theTime, kBackward, theMaxMinuteRange))
     {
@@ -967,6 +972,7 @@ int NFmiTimeList::FindNearestTimes(const NFmiMetTime &theTime,
       }
     }
     itsIndex = oldIndex;  // palautetaan indeksi osoittamaan varmuuden vuoksi takaisin
+    itsIsReset = oldIsReset;
     return returnIndex;
   }
   catch (...)

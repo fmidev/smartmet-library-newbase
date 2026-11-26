@@ -300,6 +300,32 @@ void descriptor_assignment()
 
 // ----------------------------------------------------------------------
 
+// Next and Previous after Find, FindNearestTime or Index of a reset list
+
+void timelist_next_after_find()
+{
+  NFmiTimeList list;
+  list.Add(new NFmiMetTime(t(5, 0)));
+  list.Add(new NFmiMetTime(t(5, 3)));
+  list.Add(new NFmiMetTime(t(5, 6)));
+
+  list.Reset();
+  if (!list.Find(t(5, 3)) || !list.Next() || *list.Current() != t(5, 6))
+    TEST_FAILED("Reset, Find(03:00), Next should give 06:00");
+  list.Reset();
+  if (!list.Find(t(5, 3)) || !list.Previous() || *list.Current() != t(5, 0))
+    TEST_FAILED("Reset, Find(03:00), Previous should give 00:00");
+  list.Reset();
+  if (!list.FindNearestTime(t(5, 4), kCenter) || !list.Next() || *list.Current() != t(5, 6))
+    TEST_FAILED("Reset, FindNearestTime(04:00), Next should give 06:00");
+  list.Reset();
+  if (!list.Index(1) || !list.Next() || *list.Current() != t(5, 6))
+    TEST_FAILED("Reset, Index(1), Next should give 06:00");
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+
 class tests : public tframe::tests
 {
   const char* error_message_prefix() const override { return "\n\t"; }
@@ -313,6 +339,7 @@ class tests : public tframe::tests
     TEST(zero_resolution);
     TEST(timelist_activity);
     TEST(descriptor_assignment);
+    TEST(timelist_next_after_find);
   }
 };
 
