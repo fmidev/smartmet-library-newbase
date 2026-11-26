@@ -166,7 +166,7 @@ inline std::string Join(const T& theWords, const std::string& theSeparator)
   std::string ret;
   for (typename T::const_iterator it = theWords.begin(); it != theWords.end(); ++it)
   {
-    if (!ret.empty())
+    if (it != theWords.begin())
       ret += theSeparator;
     ret += *it;
   }
