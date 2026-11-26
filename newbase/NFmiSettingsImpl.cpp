@@ -944,6 +944,10 @@ bool NFmiSettingsImpl::Read(const std::string& theFilename) const
     if (filename.empty())
       return false;
 
+    // A namespace left open by a previous file (missing } or a parse error) must not become
+    // the prefix of the variables of this file
+    itsNamespaces.clear();
+
     // Process the file
 
     const bool strip_pound = true;

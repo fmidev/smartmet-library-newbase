@@ -255,6 +255,32 @@ void read()
 }
 
 // ----------------------------------------------------------------------
+
+// A namespace left open at the end of a file used to become the prefix of the next file
+
+void read_unclosed_namespace()
+{
+  NFmiSettingsImpl::Instance().Clear();
+
+  if (!NFmiSettingsImpl::Instance().Read("data/settings_unclosed.cnf"))
+    TEST_FAILED("read(settings_unclosed.cnf) failed");
+  if (NFmiSettingsImpl::Instance().Value("space9::a", "") != "1")
+    TEST_FAILED("space9::a should be 1 after reading settings_unclosed.cnf");
+
+  if (!NFmiSettingsImpl::Instance().Read("data/settings.cnf"))
+    TEST_FAILED("read(settings.cnf) failed");
+  if (NFmiSettingsImpl::Instance().IsSet("space9::var1"))
+    TEST_FAILED("var1 of settings.cnf should not be in the namespace of the previous file");
+  if (!NFmiSettingsImpl::Instance().IsSet("var1"))
+    TEST_FAILED("var1 should be set after reading settings.cnf");
+  if (!NFmiSettingsImpl::Instance().IsSet("space1::x1"))
+    TEST_FAILED("space1::x1 should be set after reading settings.cnf");
+
+  NFmiSettingsImpl::Instance().Clear();
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
 /*!
  * Test NFmiSettingsImpl::save()
  */
@@ -418,6 +444,7 @@ class tests : public tframe::tests
     TEST(value);
     TEST(recursion);
     TEST(read);
+    TEST(read_unclosed_namespace);
     TEST(save);
     TEST(save_exact_name);
     TEST(tostring);
