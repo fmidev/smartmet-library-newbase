@@ -4538,13 +4538,21 @@ float NFmiQueryInfo::CachedInterpolation(const NFmiLocationCache &theLocationCac
               gInterpolatedValueEps &&
           fabs(theLocationCache.itsGridPoint.Y() - round(theLocationCache.itsGridPoint.Y())) <
               gInterpolatedValueEps)
-        return FloatValue();
+      {
+        value = FloatValue();
+        LocationIndex(oldLocationIndex);
+        return value;
+      }
 
       NFmiDataIdent &param = Param();
       FmiInterpolationMethod interp = param.GetParam()->InterpolationMethod();
       bool wcParam = IsSubParamUsed() && ::IsWeatherSubParam(*this);
       if (wcParam)  // HESSAA, hsade, sateenolomuoto ja sateen tyypit pitää hoitaa erikoistapauksina
-        return InterpolatedValueForCombinedParam(theLocationCache.itsGridPoint);
+      {
+        value = InterpolatedValueForCombinedParam(theLocationCache.itsGridPoint);
+        LocationIndex(oldLocationIndex);
+        return value;
+      }
       if (interp == kNearestPoint || interp == kNoneInterpolation)
       {
         if (theLocationCache.itsLocationIndex == gStretchedGlobalGridIndex)

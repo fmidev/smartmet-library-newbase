@@ -386,6 +386,27 @@ void interpolatedvalue()
 
   TEST_PASSED();
 }
+// CachedInterpolation must not change the location index, also exactly at a grid point
+
+void cachedinterpolation()
+{
+  using NFmiStringTools::Convert;
+
+  qi.First();
+  qi.Param(kFmiTemperature);
+  qi.LocationIndex(10);
+  const NFmiPoint gridpoint = qi.LatLon();
+  const float expected = qi.FloatValue();
+  NFmiLocationCache cache = qi.CalcLocationCache(gridpoint);
+  qi.LocationIndex(5);
+  float value = qi.CachedInterpolation(cache);
+  if (abs(value - expected) > 1e-5)
+    TEST_FAILED("Expected " + Convert(expected) + " at grid point 10, got " + Convert(value));
+  if (qi.LocationIndex() != 5)
+    TEST_FAILED("Location index should still be 5, got " + Convert(qi.LocationIndex()));
+  TEST_PASSED();
+}
+
 void classid()
 {
   using NFmiStringTools::Convert;
@@ -438,6 +459,7 @@ class tests : public tframe::tests
     TEST(forecastperiod);
     TEST(floatvalue);
     TEST(interpolatedvalue);
+    TEST(cachedinterpolation);
     TEST(classid);
     TEST(infoversion);
   }
