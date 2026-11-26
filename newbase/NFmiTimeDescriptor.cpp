@@ -837,7 +837,7 @@ unsigned long NFmiTimeDescriptor::SizeActive() const
     if (itsTimeBagIdent && IsValidTime())
     {
       unsigned long num = 0;
-      for (int i = 0; i < static_cast<int>(itsValidTimeBag->GetSize()); i++)
+      for (int i = 0; i < static_cast<int>(Size()); i++)
       {
         if (itsActivity[i])
           num++;
@@ -909,7 +909,7 @@ bool NFmiTimeDescriptor::SetActivePeriod(bool theActivityState, const NFmiTimeBa
     // NOLINTNEXTLINE(cppcoreguidelines-slicing): only the time is wanted, not the time step
     NFmiTime saveTime = Time();
 
-    for (int i = 0; i < static_cast<int>(itsValidTimeBag->GetSize()); i++)
+    for (int i = 0; i < static_cast<int>(Size()); i++)
       itsActivity[i] = false;
 
     NFmiTimeBag tempBag(thePeriod);

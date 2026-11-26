@@ -260,6 +260,27 @@ void zero_resolution()
 
 // ----------------------------------------------------------------------
 
+// SizeActive and SetActivePeriod used the time bag of a descriptor made of a time list
+
+void timelist_activity()
+{
+  NFmiTimeList list;
+  list.Add(new NFmiMetTime(t(5, 0)));
+  list.Add(new NFmiMetTime(t(5, 3)));
+  list.Add(new NFmiMetTime(t(5, 6)));
+  NFmiTimeDescriptor desc(t(5, 0), list);
+  if (desc.SizeActive() != 3)
+    TEST_FAILED("All 3 times should be active, got " + std::to_string(desc.SizeActive()));
+  desc.Time(t(5, 0));
+  if (!desc.SetActivePeriod(true, NFmiTimeBag(t(5, 3), t(5, 6), 180)))
+    TEST_FAILED("SetActivePeriod should find the times of the period");
+  if (desc.SizeActive() != 2)
+    TEST_FAILED("2 times should be active, got " + std::to_string(desc.SizeActive()));
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+
 class tests : public tframe::tests
 {
   const char* error_message_prefix() const override { return "\n\t"; }
@@ -271,6 +292,7 @@ class tests : public tframe::tests
     TEST(intersection_and_prune);
     TEST(timelist_equality);
     TEST(zero_resolution);
+    TEST(timelist_activity);
   }
 };
 
