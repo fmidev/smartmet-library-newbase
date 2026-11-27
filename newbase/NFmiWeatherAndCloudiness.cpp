@@ -1886,6 +1886,7 @@ const HumidityRangeLimit rain_limits[] = {
     {0.8, 75, 78},
     {0.9, 79, 82},
     {1, 83, 90},
+    {1, 91, HUGE_VAL},
 };
 
 // Snow if the temperature is at most the limit for the humidity range
@@ -1930,12 +1931,15 @@ unsigned long ThunderPrecipitationForm(float theTemperature, float theHumidity)
   if ((theTemperature == kFloatMissing) || (theHumidity == kFloatMissing))
     return kT3BitMissing;
 
+  // The ranges are given for integer humidities, round fractional values to the nearest one
+  const auto humidity = static_cast<float>(std::round(theHumidity));
+
   for (const auto &limit : rain_limits)
-    if (theTemperature >= limit.temperature && InHumidityRange(limit, theHumidity))
+    if (theTemperature >= limit.temperature && InHumidityRange(limit, humidity))
       return kTRain;
 
   for (const auto &limit : snow_limits)
-    if (theTemperature <= limit.temperature && InHumidityRange(limit, theHumidity))
+    if (theTemperature <= limit.temperature && InHumidityRange(limit, humidity))
       return kTSnow;
 
   return kTSleet;

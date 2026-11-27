@@ -422,6 +422,30 @@ void hessaa_thunder_overcast()
 
 // ----------------------------------------------------------------------
 
+// Thunder synop codes 95 and 97 must give rain in warm air and snow in cold air for any
+// humidity, also above 90 % and between the integer humidity ranges
+
+void synop_thunder_form()
+{
+  for (unsigned long code : {95UL, 97UL})
+  {
+    for (float rh : {30.0F, 40.5F, 60.0F, 90.5F, 91.0F, 95.0F, 100.0F})
+    {
+      NFmiWeatherAndCloudiness warm(8UL, code, rh, 20.0F, 7.);
+      if (warm.SubValue(kFmiPrecipitationForm) != kTRain)
+        TEST_FAILED("Synop " + std::to_string(code) + " at +20 C and RH " + str(rh) +
+                    " should be rain, got form " + str(warm.SubValue(kFmiPrecipitationForm)));
+      NFmiWeatherAndCloudiness cold(8UL, code, rh, -10.0F, 7.);
+      if (cold.SubValue(kFmiPrecipitationForm) != kTSnow)
+        TEST_FAILED("Synop " + std::to_string(code) + " at -10 C and RH " + str(rh) +
+                    " should be snow, got form " + str(cold.SubValue(kFmiPrecipitationForm)));
+    }
+  }
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+
 class tests : public tframe::tests
 {
   const char* error_message_prefix() const override { return "\n\t"; }
@@ -436,6 +460,7 @@ class tests : public tframe::tests
     TEST(weighted_mean_reused);
     TEST(weighted_mean_independent_of_previous);
     TEST(hessaa_thunder_overcast);
+    TEST(synop_thunder_form);
     TEST(weighted_period);
   }
 };
