@@ -1141,6 +1141,16 @@ NFmiArea *NFmiArea::CreateFromBBox(const Fmi::SpatialReference &theSR,
                                    const NFmiPoint &theBottomLeftWorldXY,
                                    const NFmiPoint &theTopRightWorldXY)
 {
+  // The dummy corners of a legacy gnomonic area are outside the projection, and the legacy
+  // class scales by its true latitude unlike PROJ: build the area from the bbox directly
+  if (DetectClassId(theSR.projInfo()) == kNFmiGnomonicArea)
+    return new NFmiGdalArea("FMI",
+                            theSR,
+                            theBottomLeftWorldXY.X(),
+                            theBottomLeftWorldXY.Y(),
+                            theTopRightWorldXY.X(),
+                            theTopRightWorldXY.Y());
+
   std::unique_ptr<NFmiArea> area(Create(theSR));
   NFmiRect rect(theBottomLeftWorldXY, theTopRightWorldXY);
   return area->CreateNewAreaByWorldRect(rect, false);

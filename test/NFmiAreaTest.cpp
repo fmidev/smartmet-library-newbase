@@ -452,7 +452,12 @@ void createfrombbox_stereographic()
       {"+proj=laea +lon_0=20 +R=6371220 +units=m +no_defs", 15.49198, -4.49413, 24.50802, 4.49413},
       // an ellipsoid given with a and rf is not the legacy sphere
       {"+proj=laea +lat_0=60 +lon_0=20 +a=6378137 +rf=298.257223563 +units=m +no_defs",
-       12.12542, 55.24539, 30.30651, 64.13402}};
+       12.12542, 55.24539, 30.30651, 64.13402},
+      // gnomonic areas are built from the bbox directly
+      {"+proj=gnom +lat_0=90 +lon_0=20 +R=6371220 +units=m +no_defs",
+       -25, 83.66697, 155, 83.66697},
+      {"+proj=gnom +lat_0=60 +lon_0=25 +R=6371220 +units=m +no_defs",
+       17.13302, 55.25946, 35.29533, 64.12391}};
 
   for (const auto &c : cases)
   {
