@@ -18,6 +18,8 @@ namespace NFmiSettings
 void Clear();
 bool Init();
 bool Read(const std::string& theFile);
+// Note: Save cannot change a variable defined inside a namespace block (ns { x = 1 }), only
+// variables assigned with their full name at the start of a line.
 void Save();
 
 std::string ToString();

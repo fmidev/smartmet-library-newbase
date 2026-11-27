@@ -464,6 +464,10 @@ inline bool NFmiGridBase::IsInsideGrid(unsigned long XPointNum, unsigned long YP
 
 inline bool NFmiGridBase::IsInsideGrid(const NFmiPoint& point) const
 {
+  // Note: the coordinates are truncated, so points up to one cell beyond the last column or row
+  // (east/north edge) count as inside. Global 0..359 grids rely on this for the 359..360 seam,
+  // and producer selection uses IsInside, so this is intentionally kept.
+
   // Negative coordinates were handled incorrectly for over 10 years
   // before this fix was added - Mika
   if (point.X() < 0 || point.Y() < 0)

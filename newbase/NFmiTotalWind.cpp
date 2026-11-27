@@ -139,6 +139,8 @@ NFmiTotalWind::NFmiTotalWind(double theInfoVersion)
 {
   try
   {
+    // Note: for version 7 the resulting long value is 0xFFFFFFFF, not kTCombinedWeatherMissing.
+    // The bytes written for a missing total wind are frozen (see NFmiCombinedParam.h).
     itsData.longType = kTCombinedWeatherMissing;
     SetWindDirection(kT6BitMissing);
     SetWindSpeed(WindSpeedMissingValue());  // Marko testi, toimii sekä versiolle 6 että 7!!!

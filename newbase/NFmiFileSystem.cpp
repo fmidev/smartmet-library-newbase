@@ -112,6 +112,9 @@ namespace Unix
  *
  * -# Replace * with .*
  * -# Replace ? with .
+ *
+ * Note: '.' is not escaped, so "*.sqd" also matches "xsqd". This is kept on purpose since
+ * configured patterns may use regex syntax such as ".*" or "[0-9]".
  */
 // ----------------------------------------------------------------------
 

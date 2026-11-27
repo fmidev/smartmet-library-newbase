@@ -247,6 +247,8 @@ NFmiArea *Create(const Fmi::SpatialReference &theSR)
       // PROJ uses lat_ts only at the poles, elsewhere the scale is true at the centre. That is
       // true latitude 90 in the legacy class, which has no other choice when the centre is not
       // the north pole. The south pole is not handled here at all.
+      // Note: without +lat_ts a north polar area gets true latitude 60 (the legacy default), not
+      // 90 as PROJ would use. This is intentionally kept so that existing products do not move.
       if (clat && clat != 90.0)
         return NFmiAreaTools::CreateLegacyStereographicArea(bl, tr, clon.value_or(0), *clat, 90);
       return NFmiAreaTools::CreateLegacyStereographicArea(
