@@ -191,14 +191,10 @@ void now()
 // ----------------------------------------------------------------------
 
 // ----------------------------------------------------------------------
-// D18: the local time zone conventions as they are now. These tests document the current
-// behaviour for a decision, they do not claim it is correct:
-//  - NFmiTime(Fmi::LocalDateTime) keeps the UTC clock time and stores the zone difference
-//    as local - UTC (+3 for Helsinki in summer), while SetZoneDifferenceHour and
-//    CalcZoneDifferenceHour use UTC - local (-3)
-//  - GetLocalHour = hour - zone difference, so it is wrong for such times and can be negative
-//  - CalcZoneDifferenceHour uses the DST state of the machine now, not of the time, and adds
-//    the DST hour in the west where it should subtract it (New York in summer 6, not 4)
+// D18: the local time zone conventions. The zone difference is UTC - local everywhere
+// (Helsinki -3 in summer): NFmiTime(Fmi::LocalDateTime) keeps the UTC clock time and stores
+// UTC - local, GetLocalHour gives the local hour 0-23, and CalcZoneDifferenceHour takes the
+// daylight saving time state from the date of the time, subtracting it on both sides of Greenwich
 
 namespace
 {
@@ -252,14 +248,16 @@ void zone_from_local_date_time()
     const char *zone;
     int hour;       // the hour stored in NFmiTime
     int zonediff;   // GetZoneDifferenceHour
-    int localhour;  // GetLocalHour (the true local hour in the comment)
+    int localhour;  // GetLocalHour
   };
-  const Case cases[] = {{"2026-07-01 12:00:00", "Europe/Helsinki", 12, 3, 9},     // true 15
-                        {"2026-01-15 12:00:00", "Europe/Helsinki", 12, 2, 10},    // true 14
-                        {"2026-07-01 01:00:00", "Europe/Helsinki", 1, 3, -2},     // true 4
-                        {"2026-07-01 12:00:00", "America/New_York", 12, -4, 16},  // true 8
-                        {"2026-01-15 12:00:00", "America/New_York", 12, -5, 17},  // true 7
-                        {"2026-07-01 23:00:00", "America/New_York", 23, -4, 3}};  // true 19
+  const Case cases[] = {{"2026-07-01 12:00:00", "Europe/Helsinki", 12, -3, 15},
+                        {"2026-01-15 12:00:00", "Europe/Helsinki", 12, -2, 14},
+                        {"2026-07-01 01:00:00", "Europe/Helsinki", 1, -3, 4},
+                        {"2026-07-01 22:00:00", "Europe/Helsinki", 22, -3, 1},
+                        {"2026-07-01 12:00:00", "America/New_York", 12, 4, 8},
+                        {"2026-01-15 12:00:00", "America/New_York", 12, 5, 7},
+                        {"2026-07-01 23:00:00", "America/New_York", 23, 4, 19},
+                        {"2026-07-01 01:00:00", "America/New_York", 1, 4, 21}};
   for (const auto &c : cases)
   {
     NFmiMetTime t = FromLocal(c.utc, c.zone);
@@ -280,24 +278,42 @@ void zone_difference_from_longitude()
   struct Case
   {
     const char *tz;
+    int month;     // of the time: January or July 2026
     int helsinki;  // CalcZoneDifferenceHour(25)
     int newyork;   // CalcZoneDifferenceHour(-74)
   };
-  // POSIX zones with daylight saving time in effect all year make the results independent of
-  // the date the test is run
-  const Case cases[] = {{"UTC0", -2, 5},
-                        {"EET-2EEST,0/0,J365/25", -3, 6},  // true UTC - local: -3 and 4
-                        {"EST5EDT,0/0,J365/25", -3, 6}};
+  // The machine time zone only gives the daylight saving time rules, the date is that of the
+  // time. The last zone has daylight saving time all year.
+  const Case cases[] = {{"UTC0", 1, -2, 5},
+                        {"UTC0", 7, -2, 5},
+                        {"EET-2EEST,M3.5.0/3,M10.5.0/4", 1, -2, 5},
+                        {"EET-2EEST,M3.5.0/3,M10.5.0/4", 7, -3, 4},
+                        {"EST5EDT,M3.2.0,M11.1.0", 1, -2, 5},
+                        {"EST5EDT,M3.2.0,M11.1.0", 7, -3, 4},
+                        {"EET-2EEST,0/0,J365/25", 1, -3, 4}};
   for (const auto &c : cases)
   {
     TZGuard guard(c.tz);
-    ZoneTime t(2026, 1, 15, 12);  // a winter date: the date of the time is not used
+    ZoneTime t(2026, c.month, 15, 12);
     if (t.CalcZoneDifferenceHour(25) != c.helsinki || t.CalcZoneDifferenceHour(-74) != c.newyork)
-      TEST_FAILED(std::string("TZ=") + c.tz + ": expected " + std::to_string(c.helsinki) + " and " +
+      TEST_FAILED(std::string("TZ=") + c.tz + " month " + std::to_string(c.month) +
+                  ": expected " + std::to_string(c.helsinki) + " and " +
                   std::to_string(c.newyork) + ", got " +
                   std::to_string(t.CalcZoneDifferenceHour(25)) + " and " +
                   std::to_string(t.CalcZoneDifferenceHour(-74)));
   }
+  TEST_PASSED();
+}
+
+void zone_difference_from_machine()
+{
+  TZGuard guard("EET-2EEST,M3.5.0/3,M10.5.0/4");
+  NFmiTime winter(2026, 1, 15, 12);
+  NFmiTime summer(2026, 7, 15, 12);
+  if (winter.GetZoneDifferenceHour() != -2 || summer.GetZoneDifferenceHour() != -3)
+    TEST_FAILED("expected -2 in January and -3 in July, got " +
+                std::to_string(winter.GetZoneDifferenceHour()) + " and " +
+                std::to_string(summer.GetZoneDifferenceHour()));
   TEST_PASSED();
 }
 
@@ -316,6 +332,7 @@ class tests : public tframe::tests
     TEST(now);
     TEST(zone_from_local_date_time);
     TEST(zone_difference_from_longitude);
+    TEST(zone_difference_from_machine);
   }
 };
 

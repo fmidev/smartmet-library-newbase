@@ -407,8 +407,9 @@ NFmiTime::NFmiTime(const Fmi::LocalDateTime &theLocalTime)
     SetDate(d.year(), d.month(), d.day());
     SetTime(t.hours(), t.minutes(), t.seconds());
 
+    // The zone difference is UTC - local time like in SetZoneDifferenceHour
     Fmi::TimeDuration offset = theLocalTime.offset();
-    itsZoneDifferenceHour = offset.hours();
+    itsZoneDifferenceHour = static_cast<short>(-offset.hours());
   }
   catch (...)
   {
@@ -917,7 +918,8 @@ void NFmiTime::SetZoneDifferenceHour()
     // time  returns the time since the Epoch (00:00:00 UTC, JanÂ­
     // uary 1, 1970), measured in seconds.
 
-    const time_t now = time(nullptr);
+    // The daylight saving time state of the date of this time, not of the current time
+    const time_t now = EpochTime();
 
     // The localtime() function converts the calendar time  timep
     // to  broken-time  representation, expressed relative to the
@@ -945,11 +947,11 @@ void NFmiTime::SetZoneDifferenceHour()
 #ifdef _MSC_VER
     itsZoneDifferenceHour = static_cast<short>(
         _timezone / 3600 -
-        nowparts.tm_isdst);  // Visual C++ 2015 ei enää tye epäturvallista globaali
+        (nowparts.tm_isdst > 0 ? 1 : 0));  // Visual C++ 2015 ei enää tye epäturvallista globaali
                              // muuttujaa timezone:a, siksi pitää käyttää _timezone
                              // makroa (löytyy myös vanhemmista VC++ versioista)
 #else
-    itsZoneDifferenceHour = static_cast<short>(timezone / 3600 - nowparts.tm_isdst);
+    itsZoneDifferenceHour = static_cast<short>(timezone / 3600 - (nowparts.tm_isdst > 0 ? 1 : 0));
 #endif
   }
   catch (...)
@@ -994,10 +996,9 @@ short NFmiTime::CalcZoneDifferenceHour(float theLongitude) const
       return itsZoneDifferenceHour;  // tÃ¤mÃ¤ on virhetilanne, mutta ei tehdÃ¤ muuta kuin
                                      // palautetaan vanha arvo
 
+    // The daylight saving time state of the date of this time, not of the current time
     struct tm newtime{};
-    time_t aclock = 0;
-
-    (void)time(&aclock);
+    time_t aclock = EpochTime();
 
 #ifdef _MSC_VER
     // OBS! There are no thread safe localtime(_r) or gmtime(_r) functions in MSVC++ 2008 (or
@@ -1011,10 +1012,11 @@ short NFmiTime::CalcZoneDifferenceHour(float theLongitude) const
     ::localtime_r(&aclock, &newtime);
 #endif
 
-    auto theWinterTimeDiff = short(newtime.tm_isdst);
+    auto theWinterTimeDiff = short(newtime.tm_isdst > 0 ? 1 : 0);
 
+    // UTC - local: daylight saving time makes the difference smaller on both sides of Greenwich
     if (theLongitude < 0)
-      return static_cast<short>((((-1 * theLongitude) + 7.5) / 15) + theWinterTimeDiff);
+      return static_cast<short>((((-1 * theLongitude) + 7.5) / 15) - theWinterTimeDiff);
     return static_cast<short>((-(theLongitude + 7.5) / 15) - theWinterTimeDiff);
   }
   catch (...)

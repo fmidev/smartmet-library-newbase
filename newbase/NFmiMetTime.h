@@ -294,7 +294,7 @@ inline void NFmiMetTime::NearestMetTime(const NFmiTimePerioid& thePerioid, FmiDi
 
 inline short NFmiMetTime::GetLocalHour() const
 {
-  return static_cast<short>((GetHour() - GetZoneDifferenceHour()) % 24);
+  return static_cast<short>(((GetHour() - GetZoneDifferenceHour()) % 24 + 24) % 24);
 }
 
 // ----------------------------------------------------------------------
