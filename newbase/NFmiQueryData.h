@@ -109,8 +109,6 @@ class NFmiQueryData
 
   const NFmiGrid& GridInfo() const;
 
-  bool operator==(const NFmiQueryData& theQueryData);
-
   NFmiQueryData &operator=(const NFmiQueryData &theQueryData);
 
   void UseBinaryStorage(bool newState) const;
@@ -172,8 +170,6 @@ class NFmiQueryData
   NFmiVPlaceDescriptor *VPlaceDesc() const;
   NFmiParamDescriptor *ParamDesc() const;
   NFmiTimeDescriptor *TimeDesc() const;
-
-  bool IsEqual(const NFmiQueryData &theQueryData) const;
 
   NFmiRawData *itsRawData;
 

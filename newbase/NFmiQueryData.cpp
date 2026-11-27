@@ -604,27 +604,6 @@ const NFmiGrid& NFmiQueryData::GridInfo() const
 
 // ----------------------------------------------------------------------
 /*!
- * Equality comparison
- *
- * \param theQueryData The object being compared to
- * \return True if the objects are equal
- */
-// ----------------------------------------------------------------------
-
-bool NFmiQueryData::operator==(const NFmiQueryData& theQueryData)
-{
-  try
-  {
-    return IsEqual(theQueryData);
-  }
-  catch (...)
-  {
-    throw Fmi::Exception::Trace(BCP, "Operation failed!");
-  }
-}
-
-// ----------------------------------------------------------------------
-/*!
  * Assignment operator
  *
  * \param theQueryData The object being copied
@@ -756,25 +735,6 @@ NFmiString NFmiQueryData::Header3() const
       }
     }
     return {};
-  }
-  catch (...)
-  {
-    throw Fmi::Exception::Trace(BCP, "Operation failed!");
-  }
-}
-
-// ----------------------------------------------------------------------
-/*!
- * \param theQueryData Undocumented
- * \return Undocumented
- */
-// ----------------------------------------------------------------------
-
-bool NFmiQueryData::IsEqual(const NFmiQueryData &theQueryData) const
-{
-  try
-  {
-    return (itsQueryInfo == theQueryData.itsQueryInfo && itsRawData == theQueryData.itsRawData);
   }
   catch (...)
   {
