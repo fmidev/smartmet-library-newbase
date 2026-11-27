@@ -2943,6 +2943,9 @@ bool NFmiWeatherAndCloudiness::CheckHessaa(unsigned long theValue) const
                                                                          // 8:ksi, koska rännät
                                                                          // tulivat kuvioihin
         retVal = true;
+      // Strong thunder with overcast sky (see ThunderToHessaa), decoded like 62
+      else if (theValue == 64)
+        retVal = true;
     }
     return retVal;
   }
@@ -3176,6 +3179,7 @@ unsigned long NFmiWeatherAndCloudiness::TotalCloudinessFromHessaa(unsigned long 
       case 81:
       case 82:
       case 83:
+      case 64:
       case 62:
       case 63:
         return kTOverCast;
@@ -3231,6 +3235,7 @@ unsigned long NFmiWeatherAndCloudiness::TotalPrecipitationFromHessaa(unsigned lo
       case 53:
       case 73:
       case 83:
+      case 64:
       case 62:
       case 63:
         retVal = kTMuchPrecipitation;
@@ -3313,6 +3318,7 @@ unsigned long NFmiWeatherAndCloudiness::PrecipitationTypeFromHessaa(unsigned lon
       case 72:
       case 73:
       case 61:
+      case 64:
       case 62:
       case 63:
         return kTConvectivePrecipitation;
@@ -3360,6 +3366,7 @@ unsigned long NFmiWeatherAndCloudiness::PrecipitationFormFromHessaa(unsigned lon
       case 32:
       case 33:
       case 61:
+      case 64:
       case 62:
       case 63:
         return kTRain;
@@ -3426,6 +3433,7 @@ unsigned long NFmiWeatherAndCloudiness::ThunderProbabilityFromHessaa(unsigned lo
         return 0;
       case 61:
         return 4;
+      case 64:
       case 62:
         return 6;
       case 63:

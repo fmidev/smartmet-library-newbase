@@ -394,6 +394,34 @@ void weighted_mean_independent_of_previous()
 
 // ----------------------------------------------------------------------
 
+// Strong thunder with overcast sky is weather symbol 64, which must decode back to thunder
+
+void hessaa_thunder_overcast()
+{
+  NFmiWeatherAndCloudiness weather(7.);
+  weather.SubValue(90, kFmiTotalCloudCover);
+  weather.SubValue(2.0, kFmiPrecipitation1h);
+  weather.SubValue(60, kFmiProbabilityThunderstorm);
+  double symbol = weather.SubValue(kFmiWeatherSymbol3);
+  if (symbol != 64)
+    TEST_FAILED("Thunder 60 % with N 90 % should be symbol 64, got " + str(symbol));
+
+  NFmiWeatherAndCloudiness decoded(64UL, kFmiHessaaWeather);
+  if (decoded.SubValue(kFmiProbabilityThunderstorm) != 60)
+    TEST_FAILED("Symbol 64 should decode to thunder 60 %, got " +
+                str(decoded.SubValue(kFmiProbabilityThunderstorm)));
+  if (decoded.SubValue(kFmiTotalCloudCover) != 100)
+    TEST_FAILED("Symbol 64 should decode to overcast, got " +
+                str(decoded.SubValue(kFmiTotalCloudCover)));
+  if (decoded.SubValue(kFmiWeatherSymbol3) != 64)
+    TEST_FAILED("Symbol 64 should round trip, got symbol " +
+                str(decoded.SubValue(kFmiWeatherSymbol3)));
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+
 class tests : public tframe::tests
 {
   const char* error_message_prefix() const override { return "\n\t"; }
@@ -407,6 +435,7 @@ class tests : public tframe::tests
     TEST(high_clouds_v7);
     TEST(weighted_mean_reused);
     TEST(weighted_mean_independent_of_previous);
+    TEST(hessaa_thunder_overcast);
     TEST(weighted_period);
   }
 };
