@@ -129,6 +129,10 @@ void standard_deviation()
   check("standard deviation with missing", feed(sdev, values_with_missing), std::sqrt(50.0F / 4));
   check("standard deviation of one value", feed(sdev, {7}), kFloatMissing);
   check("constant standard deviation", feed(sdev, {7, 7, 7}), 0);
+  // A large mean with a small deviation needs double precision sums
+  check("standard deviation of 1000.1, 1000.2, 1000.3",
+        feed(sdev, {1000.1F, 1000.2F, 1000.3F}),
+        0.1F);
   TEST_PASSED();
 }
 

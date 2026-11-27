@@ -24,8 +24,8 @@ class NFmiDataModifierStandardDeviation : public NFmiDataModifier
 
  protected:
   long itsCounter = 0;
-  float itsSum = 0;
-  float itsSquaredSum = 0;
+  double itsSum = 0;
+  double itsSquaredSum = 0;
 
 };  // class NFmiDataModifierStandardDeviation
 

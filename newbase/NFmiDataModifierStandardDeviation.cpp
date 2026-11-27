@@ -48,7 +48,7 @@ void NFmiDataModifierStandardDeviation::Calculate(float theValue)
   {
     itsCounter++;
     itsSum += theValue;
-    itsSquaredSum += theValue * theValue;
+    itsSquaredSum += static_cast<double>(theValue) * theValue;
     fCalculationResultOk = (itsCounter > 1);
   }
 }
