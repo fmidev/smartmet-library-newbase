@@ -915,34 +915,18 @@ void NFmiTime::SetZoneDifferenceHour()
 {
   try
   {
-    // time  returns the time since the Epoch (00:00:00 UTC, JanÂ­
-    // uary 1, 1970), measured in seconds.
-
-    // The daylight saving time state of the date of this time, not of the current time
-    const time_t now = EpochTime();
-
-    // The localtime() function converts the calendar time  timep
-    // to  broken-time  representation, expressed relative to the
-    // user's specified  time  zone.     The  function  sets  the
-    // external  variables tzname with information about the curÂ­
-    // rent time zone, timezone with the difference between CoorÂ­
-    // dinated  Universal  Time  (UTC) and local standard time in
-    // seconds, and daylight to a non-zero value if  standard  US
-    // daylight savings time rules apply.
+    // The daylight saving time state of the date of this time, not of the current time. The
+    // time is the local wall clock time (as in the default constructor), mktime decides on DST.
 
     struct tm nowparts{};
-
-#ifdef _MSC_VER
-    // OBS! There are no thread safe localtime(_r) or gmtime(_r) functions in MSVC++ 2008 (or
-    // before). Closest things available are some what safer (but not thread safe) and with almost
-    // same function definitions are the localtime_s and gmtime_s -functions. Parameters are ordered
-    // otherway round and their return value is success status, not struct tm pointer.
-
-    ::localtime_s(&nowparts, &now);
-
-#else
-    ::localtime_r(&now, &nowparts);
-#endif
+    nowparts.tm_sec = GetSec();
+    nowparts.tm_min = GetMin();
+    nowparts.tm_hour = GetHour();
+    nowparts.tm_mday = GetDay();
+    nowparts.tm_mon = GetMonth() - 1;
+    nowparts.tm_year = GetYear() - 1900;
+    nowparts.tm_isdst = -1;
+    (void)::mktime(&nowparts);
 
 #ifdef _MSC_VER
     itsZoneDifferenceHour = static_cast<short>(

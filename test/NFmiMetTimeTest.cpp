@@ -314,6 +314,11 @@ void zone_difference_from_machine()
     TEST_FAILED("expected -2 in January and -3 in July, got " +
                 std::to_string(winter.GetZoneDifferenceHour()) + " and " +
                 std::to_string(summer.GetZoneDifferenceHour()));
+  // The time is local wall clock time: 02:30 is still summer time on the night DST ends (04:00)
+  NFmiTime lastsummer(2026, 10, 25, 2, 30);
+  if (lastsummer.GetZoneDifferenceHour() != -3)
+    TEST_FAILED("expected -3 at 2026-10-25 02:30 local time, got " +
+                std::to_string(lastsummer.GetZoneDifferenceHour()));
   TEST_PASSED();
 }
 
