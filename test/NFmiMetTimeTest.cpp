@@ -12,6 +12,7 @@
 #include <macgyver/DateTime.h>
 #include <macgyver/LocalDateTime.h>
 #include <regression/tframe.h>
+#include <cstdlib>
 #include <ctime>
 #include <iostream>
 #include <string>
@@ -189,6 +190,119 @@ void now()
  */
 // ----------------------------------------------------------------------
 
+// ----------------------------------------------------------------------
+// D18: the local time zone conventions as they are now. These tests document the current
+// behaviour for a decision, they do not claim it is correct:
+//  - NFmiTime(Fmi::LocalDateTime) keeps the UTC clock time and stores the zone difference
+//    as local - UTC (+3 for Helsinki in summer), while SetZoneDifferenceHour and
+//    CalcZoneDifferenceHour use UTC - local (-3)
+//  - GetLocalHour = hour - zone difference, so it is wrong for such times and can be negative
+//  - CalcZoneDifferenceHour uses the DST state of the machine now, not of the time, and adds
+//    the DST hour in the west where it should subtract it (New York in summer 6, not 4)
+
+namespace
+{
+struct ZoneTime : public NFmiTime
+{
+  using NFmiTime::NFmiTime;
+  using NFmiTime::CalcZoneDifferenceHour;
+};
+
+NFmiMetTime FromLocal(const char *theUtc, const char *theZone)
+{
+  return NFmiMetTime(
+      Fmi::LocalDateTime(Fmi::DateTime::from_string(theUtc), Fmi::TimeZonePtr(theZone)));
+}
+
+// Restores the TZ environment variable at the end of a test
+class TZGuard
+{
+ public:
+  explicit TZGuard(const char *theTZ)
+  {
+    const char *old = getenv("TZ");
+    hadTZ = (old != nullptr);
+    if (hadTZ)
+      oldTZ = old;
+    setenv("TZ", theTZ, 1);
+    tzset();
+  }
+  ~TZGuard()
+  {
+    if (hadTZ)
+      setenv("TZ", oldTZ.c_str(), 1);
+    else
+      unsetenv("TZ");
+    tzset();
+  }
+  TZGuard(const TZGuard &) = delete;
+  TZGuard &operator=(const TZGuard &) = delete;
+
+ private:
+  bool hadTZ = false;
+  std::string oldTZ;
+};
+}  // namespace
+
+void zone_from_local_date_time()
+{
+  struct Case
+  {
+    const char *utc;
+    const char *zone;
+    int hour;       // the hour stored in NFmiTime
+    int zonediff;   // GetZoneDifferenceHour
+    int localhour;  // GetLocalHour (the true local hour in the comment)
+  };
+  const Case cases[] = {{"2026-07-01 12:00:00", "Europe/Helsinki", 12, 3, 9},     // true 15
+                        {"2026-01-15 12:00:00", "Europe/Helsinki", 12, 2, 10},    // true 14
+                        {"2026-07-01 01:00:00", "Europe/Helsinki", 1, 3, -2},     // true 4
+                        {"2026-07-01 12:00:00", "America/New_York", 12, -4, 16},  // true 8
+                        {"2026-01-15 12:00:00", "America/New_York", 12, -5, 17},  // true 7
+                        {"2026-07-01 23:00:00", "America/New_York", 23, -4, 3}};  // true 19
+  for (const auto &c : cases)
+  {
+    NFmiMetTime t = FromLocal(c.utc, c.zone);
+    std::string name = std::string(c.zone) + " " + c.utc;
+    if (t.GetHour() != c.hour || t.GetZoneDifferenceHour() != c.zonediff ||
+        t.GetLocalHour() != c.localhour)
+      TEST_FAILED(name + ": expected hour " + std::to_string(c.hour) + " zone difference " +
+                  std::to_string(c.zonediff) + " local hour " + std::to_string(c.localhour) +
+                  ", got " + std::to_string(t.GetHour()) + " " +
+                  std::to_string(t.GetZoneDifferenceHour()) + " " +
+                  std::to_string(t.GetLocalHour()));
+  }
+  TEST_PASSED();
+}
+
+void zone_difference_from_longitude()
+{
+  struct Case
+  {
+    const char *tz;
+    int helsinki;  // CalcZoneDifferenceHour(25)
+    int newyork;   // CalcZoneDifferenceHour(-74)
+  };
+  // POSIX zones with daylight saving time in effect all year make the results independent of
+  // the date the test is run
+  const Case cases[] = {{"UTC0", -2, 5},
+                        {"EET-2EEST,0/0,J365/25", -3, 6},  // true UTC - local: -3 and 4
+                        {"EST5EDT,0/0,J365/25", -3, 6}};
+  for (const auto &c : cases)
+  {
+    TZGuard guard(c.tz);
+    ZoneTime t(2026, 1, 15, 12);  // a winter date: the date of the time is not used
+    if (t.CalcZoneDifferenceHour(25) != c.helsinki || t.CalcZoneDifferenceHour(-74) != c.newyork)
+      TEST_FAILED(std::string("TZ=") + c.tz + ": expected " + std::to_string(c.helsinki) + " and " +
+                  std::to_string(c.newyork) + ", got " +
+                  std::to_string(t.CalcZoneDifferenceHour(25)) + " and " +
+                  std::to_string(t.CalcZoneDifferenceHour(-74)));
+  }
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+
 class tests : public tframe::tests
 {
   virtual const char* error_message_prefix() const { return "\n\t"; }
@@ -200,6 +314,8 @@ class tests : public tframe::tests
     TEST(construct_from_local_date_time);
     TEST(previousmettime_months);
     TEST(now);
+    TEST(zone_from_local_date_time);
+    TEST(zone_difference_from_longitude);
   }
 };
 
