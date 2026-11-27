@@ -46,8 +46,10 @@ unsigned long NFmiTimeBag::GetSize() const
       //
       //		last   first         l    f
 
-      if (itsResolution.Day())
-        return itsLastTime.DifferenceInDays(itsFirstTime) / itsResolution.Day() + 1;
+      // Days, hours and minutes: the full period, not only the days
+      if (itsResolution.Day() && itsFirstTime <= itsLastTime)
+        return itsLastTime.DifferenceInMinutes(itsFirstTime) / static_cast<long>(itsResolution) +
+               1;
     }
 
     if (!itsResolution)
@@ -346,7 +348,7 @@ bool NFmiTimeBag::SetTime(unsigned long theIndex)
         //	itsCurrentTime.ChangeByMonth(theIndex * itsResolution.Month()); // TEE
         // ChangeByMonth-metodi!!!!
         if (itsResolution.Day())
-          itsCurrentTime.ChangeByDays(theIndex * itsResolution.Day());
+          itsCurrentTime.ChangeByMinutes(theIndex * static_cast<long>(itsResolution));
 
         return true;
       }

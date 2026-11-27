@@ -326,6 +326,55 @@ void timelist_next_after_find()
 
 // ----------------------------------------------------------------------
 
+// A 36 hour resolution is normalised to 1 day 12 hours, the hours must not be lost
+
+void resolution_over_a_day()
+{
+  // The assignment normalises the resolution
+  NFmiTimeBag b;
+  b = NFmiTimeBag(t(1, 0), t(5, 12), NFmiTimePerioid(36 * 60));
+  if (b.Resolution() != 36 * 60)
+    TEST_FAILED("Resolution should be 2160 minutes, got " + std::to_string(b.Resolution()));
+  if (b.GetSize() != 4)
+    TEST_FAILED("Size should be 4, got " + std::to_string(b.GetSize()));
+
+  const NFmiMetTime expected[] = {t(1, 0), t(2, 12), t(4, 0), t(5, 12)};
+  int count = 0;
+  for (b.Reset(); b.Next();)
+  {
+    if (count < 4 && b.CurrentTime() != expected[count])
+      TEST_FAILED("Time " + std::to_string(count) + " should be " + str(expected[count]) +
+                  ", got " + str(b.CurrentTime()));
+    ++count;
+  }
+  if (count != 4)
+    TEST_FAILED("Iteration should visit 4 times, got " + std::to_string(count));
+
+  count = 0;
+  for (b.Reset(kBackward); b.Previous();)
+  {
+    if (count < 4 && b.CurrentTime() != expected[3 - count])
+      TEST_FAILED("Backward time " + std::to_string(count) + " should be " +
+                  str(expected[3 - count]) + ", got " + str(b.CurrentTime()));
+    ++count;
+  }
+  if (count != 4)
+    TEST_FAILED("Backward iteration should visit 4 times, got " + std::to_string(count));
+
+  if (!b.SetTime(2) || b.CurrentTime() != t(4, 0))
+    TEST_FAILED("Time index 2 should be " + str(t(4, 0)) + ", got " + str(b.CurrentTime()));
+
+  NFmiMetTime time = t(1, 0);
+  time.NextMetTime(NFmiTimePerioid(0, 1, 1, 12, 0, 0));
+  if (time != NFmiMetTime(2008, 9, 2, 12, 0, 0, 1))
+    TEST_FAILED("One month, a day and 12 hours from " + str(t(1, 0)) +
+                " should be 200809021200, got " + str(time));
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+
 class tests : public tframe::tests
 {
   const char* error_message_prefix() const override { return "\n\t"; }
@@ -340,6 +389,7 @@ class tests : public tframe::tests
     TEST(timelist_activity);
     TEST(descriptor_assignment);
     TEST(timelist_next_after_find);
+    TEST(resolution_over_a_day);
   }
 };
 

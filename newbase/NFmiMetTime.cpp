@@ -409,14 +409,14 @@ void NFmiMetTime::NextMetTime(const NFmiTimePerioid &thePerioid)
       {
         SetYear(short(GetYear() + thePerioid.Year() + 1));
         SetMonth(short(GetMonth() + thePerioid.Month() - 12));
-        return;
       }
-
-      SetYear(short(GetYear() + thePerioid.Year()));
-      SetMonth(short(GetMonth() + thePerioid.Month()));
-      if (thePerioid.Day())
-        DecodeCompareValue(GetCompareValue() + (thePerioid.Day() * 24L * 60L));
-
+      else
+      {
+        SetYear(short(GetYear() + thePerioid.Year()));
+        SetMonth(short(GetMonth() + thePerioid.Month()));
+      }
+      // The days, hours and minutes of the period (a 36 hour period is 1 day 12 hours)
+      DecodeCompareValue(GetCompareValue() + static_cast<long>(thePerioid));
       return;
     }
 
@@ -474,13 +474,14 @@ void NFmiMetTime::PreviousMetTime(const NFmiTimePerioid &thePerioid)
       {
         SetYear(short(GetYear() - thePerioid.Year() - 1));
         SetMonth(short(12 + GetMonth() - thePerioid.Month()));
-        return;
       }
-
-      SetYear(short(GetYear() - thePerioid.Year()));
-      SetMonth(short(GetMonth() - thePerioid.Month()));
-      if (thePerioid.Day())
-        DecodeCompareValue(GetCompareValue() - (thePerioid.Day() * 24L * 60L));
+      else
+      {
+        SetYear(short(GetYear() - thePerioid.Year()));
+        SetMonth(short(GetMonth() - thePerioid.Month()));
+      }
+      // The days, hours and minutes of the period (a 36 hour period is 1 day 12 hours)
+      DecodeCompareValue(GetCompareValue() - static_cast<long>(thePerioid));
       return;
     }
 
