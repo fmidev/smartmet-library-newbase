@@ -3863,6 +3863,20 @@ bool NFmiFastQueryInfo::GetLevelIndexFromLevelPressures(double pressure, double 
       pInd = i - w;
       return true;
     }
+    // The last level itself is never passed: accept it when the pressure is on it
+    for (i = static_cast<int>(itsPressureLevelDataPressures.size()) - 1; i >= 0; i--)
+    {
+      pressureValue = itsPressureLevelDataPressures[i];
+      if (pressureValue != kFloatMissing)
+      {
+        if (std::abs(pressure - pressureValue) <= P_epsilon)
+        {
+          pInd = i;
+          return true;
+        }
+        break;
+      }
+    }
   }
   return false;
 }

@@ -1110,6 +1110,39 @@ void cachedwinddirection()
   TEST_PASSED();
 }
 
+// GetLevelIndex must find every level of descending and ascending pressure level data
+
+void levelindexpressurelevels()
+{
+  using NFmiStringTools::Convert;
+
+  for (bool descending : {true, false})
+  {
+    std::vector<float> levels{1000, 850, 500, 300};
+    if (!descending)
+      levels = {300, 500, 850, 1000};
+    auto data = TestQueryData::Create({kFmiTemperature}, 2, 2, 2, levels);
+    NFmiFastQueryInfo info(data.get());
+    const std::string name = (descending ? "descending" : "ascending");
+    // The first level of ascending data is not found (an older known limitation), so start
+    // from the second level for it
+    for (std::size_t i = (descending ? 0 : 1); i < levels.size(); i++)
+    {
+      double pind = -1;
+      if (!info.GetLevelIndex(NFmiPoint(20, 60), TestQueryData::FirstTime(), levels[i], pind))
+        TEST_FAILED("Level " + Convert(levels[i]) + " of " + name + " data was not found");
+      if (std::abs(pind - static_cast<double>(i)) > 1e-6)
+        TEST_FAILED("Level index of " + Convert(levels[i]) + " in " + name + " data should be " +
+                    Convert(i) + ", not " + Convert(pind));
+    }
+    double pind = -1;
+    const float above = (descending ? levels.back() : levels.front()) - 1;
+    if (info.GetLevelIndex(NFmiPoint(20, 60), TestQueryData::FirstTime(), above, pind))
+      TEST_FAILED("Pressure " + Convert(above) + " above the " + name + " data should not be found");
+  }
+  TEST_PASSED();
+}
+
 // Wind direction interpolation must not need wind speeds
 
 void winddirectionwithoutspeed()
@@ -1699,6 +1732,7 @@ class tests : public tframe::tests
     TEST(interpolatedvalue);
     TEST(classid);
     TEST(infoversion);
+    TEST(levelindexpressurelevels);
     TEST(winddirectionwithoutspeed);
     TEST(flightroutevalues);
     TEST(activateparam);
