@@ -362,6 +362,38 @@ void weighted_period()
 
 // ----------------------------------------------------------------------
 
+// The interpolated cloudiness of a rainy cell must not depend on the previous grid point
+// interpolated with the same result object
+
+void weighted_mean_independent_of_previous()
+{
+  // Rain without a precipitation type (bits 21-22 of version 7 data)
+  NFmiWeatherAndCloudiness typed(7.);
+  typed.SubValue(30, kFmiTotalCloudCover);
+  typed.SubValue(2.0, kFmiPrecipitation1h);
+  NFmiWeatherAndCloudiness rain(typed.LongValue() | (3UL << 21), kFmiPackedWeather);
+  NFmiWeatherAndCloudiness dry(7.);
+  dry.SubValue(30, kFmiTotalCloudCover);
+  dry.SubValue(0.0, kFmiPrecipitation1h);
+
+  NFmiWeatherAndCloudiness fresh(7.);
+  fresh.SetToWeightedMean(&rain, 0.5F, &rain, 0.5F, &rain, 0.5F, &rain, 0.5F);
+
+  NFmiWeatherAndCloudiness reused(7.);
+  reused.SetToWeightedMean(&dry, 0.5F, &dry, 0.5F, &dry, 0.5F, &dry, 0.5F);
+  reused.SetToWeightedMean(&rain, 0.5F, &rain, 0.5F, &rain, 0.5F, &rain, 0.5F);
+
+  if (fresh.SubValue(kFmiTotalCloudCover) != reused.SubValue(kFmiTotalCloudCover))
+    TEST_FAILED("Interpolated cloudiness should be " + str(fresh.SubValue(kFmiTotalCloudCover)) +
+                " also after a dry grid point, got " + str(reused.SubValue(kFmiTotalCloudCover)));
+  if (fresh.LongValue() != reused.LongValue())
+    TEST_FAILED("The interpolated value should not depend on the previous grid point");
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+
 class tests : public tframe::tests
 {
   const char* error_message_prefix() const override { return "\n\t"; }
@@ -374,6 +406,7 @@ class tests : public tframe::tests
     TEST(precipitation_form_classes);
     TEST(high_clouds_v7);
     TEST(weighted_mean_reused);
+    TEST(weighted_mean_independent_of_previous);
     TEST(weighted_period);
   }
 };

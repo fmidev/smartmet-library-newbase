@@ -1121,10 +1121,10 @@ bool NFmiWeatherAndCloudiness::SetToWeightedMean(NFmiCombinedParam *theCombinedP
                                   theWeatherAndCloudiness4->TotalPrecipitation(),
                                   factor4);
     // SubValue does not store a missing value, and this object may hold the result of the
-    // previous grid point
-    if (precipitation == kFloatMissing)
-      SetTotalPrecipitation(TotalPrecipitationMissingValue());
-    else
+    // previous grid point. The precipitation is reset first so that an interpolated value is
+    // never taken as new rain because the previous grid point was dry.
+    SetTotalPrecipitation(TotalPrecipitationMissingValue());
+    if (precipitation != kFloatMissing)
       SubValue(precipitation, kFmiPrecipitation1h);
 
     SetThunderProbability(WeightedMean(kTThunderProbabilityMissing,
