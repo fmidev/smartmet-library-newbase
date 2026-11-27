@@ -164,7 +164,35 @@ const NFmiPoint NFmiLatLonArea::ToXY(const NFmiPoint &theLatLonPoint) const
 {
   try
   {
-    double usedLongitude = FixLongitude(theLatLonPoint.X());
+    return LatLonToXY(theLatLonPoint, PacificView());
+  }
+  catch (...)
+  {
+    throw Fmi::Exception::Trace(BCP, "Operation failed!");
+  }
+}
+
+// ----------------------------------------------------------------------
+/*!
+ * rief Latlon to XY with the given Pacific view in the coordinates of the area
+ *
+ * With a Pacific view negative longitudes are moved to the 0..360 range, otherwise
+ * longitudes above 180 are moved to the -180..180 range.
+ */
+// ----------------------------------------------------------------------
+
+NFmiPoint NFmiLatLonArea::LatLonToXY(const NFmiPoint &theLatLonPoint, bool usePacificView) const
+{
+  try
+  {
+    double usedLongitude = theLatLonPoint.X();
+    if (usePacificView)
+    {
+      if (usedLongitude < 0)
+        usedLongitude += 360;
+    }
+    else if (usedLongitude > 180.00000001)  // see NFmiArea::FixLongitude
+      usedLongitude -= 360;
     double X = Left() + (usedLongitude - itsBottomLeftLatLon.X()) * itsXScaleFactor;
     double Y = Top() + (theLatLonPoint.Y() - itsTopRightLatLon.Y()) *
                            itsYScaleFactor;  // Tässä on edelleen virhe

@@ -299,7 +299,10 @@ const NFmiPoint NFmiRotatedLatLonArea::ToXY(const NFmiPoint &theLatLonPoint) con
 {
   try
   {
-    return NFmiLatLonArea::ToXY(ToRotLatLon(theLatLonPoint));
+    // The Pacific view of a rotated area is defined in rotated space: it is set only when the
+    // rotated corners use the 0..360 range, not by the regular longitudes of the corners.
+    return LatLonToXY(ToRotLatLon(theLatLonPoint),
+                      NFmiArea::IsPacificView(itsBottomLeftLatLon, itsTopRightLatLon));
   }
   catch (...)
   {

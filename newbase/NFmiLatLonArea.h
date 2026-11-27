@@ -59,6 +59,8 @@ class NFmiLatLonArea : public NFmiArea
   std::size_t HashValue() const;
 
  protected:
+  NFmiPoint LatLonToXY(const NFmiPoint& theLatLonPoint, bool usePacificView) const;
+
   NFmiPoint itsBottomLeftLatLon;
   NFmiPoint itsTopRightLatLon;
   double itsXScaleFactor;

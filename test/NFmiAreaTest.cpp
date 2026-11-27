@@ -256,6 +256,16 @@ void rotlatlon_pacific()
     if (std::abs(xy.X() - 1) > 1e-6 || std::abs(xy.Y()) > 1e-6)
       TEST_FAILED("Top right corner of " + name + " should be at 1,0, not at " + Convert(xy.X()) +
                   "," + Convert(xy.Y()));
+    // Pacific view of a rotated area is defined in rotated space: points whose rotated
+    // longitude is negative must not be shifted by 360 degrees
+    xy = area.ToXY(bl);
+    if (std::abs(xy.X()) > 1e-6 || std::abs(xy.Y() - 1) > 1e-6)
+      TEST_FAILED("Bottom left corner of " + name + " should be at 0,1, not at " + Convert(xy.X()) +
+                  "," + Convert(xy.Y()));
+    NFmiPoint ll = area.ToLatLon(NFmiPoint(0, 1));
+    if (ll.Distance(bl) > 1e-4)
+      TEST_FAILED("XY 0,1 of " + name + " should be 170,50, not " + Convert(ll.X()) + "," +
+                  Convert(ll.Y()));
     xy = area.ToXY(mid);
     if (std::abs(xy.X() - expected.X()) > 1e-6 || std::abs(xy.Y() - expected.Y()) > 1e-6)
       TEST_FAILED("180,60 should be at " + Convert(expected.X()) + "," + Convert(expected.Y()) +
