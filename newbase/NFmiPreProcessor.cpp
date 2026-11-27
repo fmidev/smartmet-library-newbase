@@ -722,6 +722,9 @@ bool NFmiPreProcessor::SetDefine(const std::string &theDirective, bool useReplac
   {
     itsDefineDirective = theDirective;
     fUseReplace = useReplace;
+    // A define directive starting with a pound (#define) is not a comment
+    if (!theDirective.empty() && theDirective[0] == '#')
+      itsPoundCommentException = theDirective;
     return true;
   }
   catch (...)

@@ -281,6 +281,26 @@ void read_unclosed_namespace()
 }
 
 // ----------------------------------------------------------------------
+
+// #define lines must work on Linux, they used to be removed as comments
+
+void read_define()
+{
+  NFmiSettingsImpl::Instance().Clear();
+
+  if (!NFmiSettingsImpl::Instance().Read("data/settings_define.cnf"))
+    TEST_FAILED("read(settings_define.cnf) failed");
+  if (NFmiSettingsImpl::Instance().Value("color", "") != "red")
+    TEST_FAILED("color should be red, not '" + NFmiSettingsImpl::Instance().Value("color", "") +
+                "'");
+  if (NFmiSettingsImpl::Instance().Value("size", "") != "12")
+    TEST_FAILED("size should be 12, not '" + NFmiSettingsImpl::Instance().Value("size", "") + "'");
+
+  NFmiSettingsImpl::Instance().Clear();
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
 /*!
  * Test NFmiSettingsImpl::save()
  */
@@ -445,6 +465,7 @@ class tests : public tframe::tests
     TEST(recursion);
     TEST(read);
     TEST(read_unclosed_namespace);
+    TEST(read_define);
     TEST(save);
     TEST(save_exact_name);
     TEST(tostring);

@@ -66,6 +66,9 @@ class NFmiCommentStripper
   bool fStripNested;
   bool fStripDoubleSlash;
   bool fStripSlashAst;
+  // Lines starting with this prefix are not pound comments (for example "#define")
+  std::string itsPoundCommentException;
+  bool IsPoundCommentException(const std::string& theLine) const;
   bool fStripEndOfLineSpaces = false;  // Marko Lisäsin falgin, koska oli ongelmia joissain
                                        // tapauksissa, jos spacet poistetaan.
 

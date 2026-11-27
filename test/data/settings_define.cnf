@@ -1,0 +1,6 @@
+# A comment line
+#define $color red
+#define $size 12
+
+color = $color # a trailing comment
+size = $size

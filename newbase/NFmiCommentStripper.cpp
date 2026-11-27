@@ -18,6 +18,7 @@
 #include "NFmiGlobals.h"
 #include <macgyver/Exception.h>
 #include <algorithm>
+#include <cctype>
 #include <fstream>
 
 using namespace std;
@@ -89,7 +90,8 @@ NFmiCommentStripper::NFmiCommentStripper(const NFmiCommentStripper& theStripper)
       fStripPound(theStripper.fStripPound),
       fStripNested(theStripper.fStripNested),
       fStripDoubleSlash(theStripper.fStripDoubleSlash),
-      fStripSlashAst(theStripper.fStripSlashAst)
+      fStripSlashAst(theStripper.fStripSlashAst),
+      itsPoundCommentException(theStripper.itsPoundCommentException)
 {
 }
 
@@ -124,7 +126,7 @@ bool NFmiCommentStripper::ReadFile(const string& theFileName)
       {
         if (!rowbuffer.empty())
         {
-          if (fStripPound && rowbuffer[0] == '#')
+          if (fStripPound && rowbuffer[0] == '#' && !IsPoundCommentException(rowbuffer))
             continue;
           if (rowbuffer[rowbuffer.size() - 1] == '\r')
             rowbuffer.resize(rowbuffer.size() - 1);
@@ -203,7 +205,7 @@ bool NFmiCommentStripper::ReadFileCheckingOptions(const string& theFileName,
             string option = rowbuffer.substr(pos, lastPos - pos);
             theOptionTexts.insert(option);
           }
-          if (fStripPound && rowbuffer[0] == '#')
+          if (fStripPound && rowbuffer[0] == '#' && !IsPoundCommentException(rowbuffer))
             continue;
           if (rowbuffer[rowbuffer.size() - 1] == '\r')
             rowbuffer.resize(rowbuffer.size() - 1);
@@ -432,6 +434,23 @@ bool NFmiCommentStripper::StripDoubleSlashes()  // from to endline
 
 // ----------------------------------------------------------------------
 /*!
+ * \brief True if the line starts with the prefix which is not a pound comment
+ */
+// ----------------------------------------------------------------------
+
+bool NFmiCommentStripper::IsPoundCommentException(const std::string &theLine) const
+{
+  if (itsPoundCommentException.empty())
+    return false;
+  if (theLine.compare(0, itsPoundCommentException.size(), itsPoundCommentException) != 0)
+    return false;
+  // The prefix must be a whole word
+  return (theLine.size() == itsPoundCommentException.size() ||
+          std::isspace(static_cast<unsigned char>(theLine[itsPoundCommentException.size()])) != 0);
+}
+
+// ----------------------------------------------------------------------
+/*!
  * \return Undocumented
  * BUG This should strip only if pound-char is first letter in line. Now
  * method works so that pound can be anywhere in line and rest of line
@@ -457,6 +476,15 @@ bool NFmiCommentStripper::StripPounds()  // from pound to end of line
       while (posbigalku != string::npos)
       {
         posbigalku = oldString.find(pound);
+        // A line starting with the exception prefix is kept as is
+        while (posbigalku != string::npos && (posbigalku == 0 || oldString[posbigalku - 1] == '\n') &&
+               IsPoundCommentException(oldString.substr(posbigalku)))
+          posbigalku = oldString.find(pound, oldString.find('\n', posbigalku));
+        if (posbigalku == string::npos)
+        {
+          newString += oldString;
+          break;
+        }
         posbigloppu = oldString.find('\n', posbigalku);
         newString += oldString.substr(0, posbigalku);
         if (posbigloppu != string::npos)
