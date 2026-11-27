@@ -60,7 +60,12 @@ bool HasLegacyDatum(const Fmi::ProjInfo &proj)
   auto opt_R = proj.getDouble("R");  // any sphere will do
   auto opt_a = proj.getDouble("a");  // a must equal b or b must be missing
   auto opt_b = proj.getDouble("b");
-  return (opt_R > 0.0 || (opt_a > 0.0 && !opt_b) || (opt_a > 0.0 && opt_a == opt_b));
+  if (opt_R > 0.0)
+    return true;
+  // a with a flattening (rf or f) or eccentricity is an ellipsoid, not a sphere
+  if (proj.getDouble("rf") || proj.getDouble("f") || proj.getDouble("e") || proj.getDouble("es"))
+    return false;
+  return ((opt_a > 0.0 && !opt_b) || (opt_a > 0.0 && opt_a == opt_b));
 }
 
 // Class id of a legacy projection with a legacy datum, or -1 if there is none
@@ -265,7 +270,7 @@ NFmiArea *Create(const Fmi::SpatialReference &theSR)
       auto clon = proj.getDouble("lon_0");
       auto clat = proj.getDouble("lat_0");
       return NFmiAreaTools::CreateLegacyLambertEqualArea(
-          bl, tr, clon.value_or(0), clat.value_or(9));
+          bl, tr, clon.value_or(0), clat.value_or(0));  // PROJ default
     }
     case kNFmiLambertConformalConicArea:
     {
