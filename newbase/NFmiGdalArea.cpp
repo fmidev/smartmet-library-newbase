@@ -18,6 +18,7 @@
 #include <macgyver/Exception.h>
 #include <macgyver/Hash.h>
 #include <cmath>
+#include <cpl_error.h>
 #include <ogr_spatialref.h>
 #include <sstream>
 
@@ -212,9 +213,11 @@ NFmiGdalArea::NFmiGdalArea(const std::string& theDatum,
       // (NAD83, potsdam, carthage, ...), whereas this path must keep passing the name
       // to GDAL verbatim as it always has. One derivation here instead of two below.
       OGRSpatialReference crs;
+      CPLErrorReset();
       OGRErr err = crs.SetFromUserInput(itsDatum.c_str());
       if (err != OGRERR_NONE)
-        throw Fmi::Exception(BCP, "Failed to set datum: '" + itsDatum + "'");
+        throw Fmi::Exception(BCP, "Failed to set datum: '" + itsDatum + "'")
+            .addParameter("GDAL error", CPLGetLastErrorMsg());
       datum = std::make_shared<Fmi::SpatialReference>(crs);
     }
 
@@ -734,9 +737,11 @@ void NFmiGdalArea::init()
       // (NAD83, potsdam, carthage, ...), whereas this path must keep passing the name
       // to GDAL verbatim as it always has. One derivation here instead of two below.
       OGRSpatialReference crs;
+      CPLErrorReset();
       OGRErr err = crs.SetFromUserInput(itsDatum.c_str());
       if (err != OGRERR_NONE)
-        throw Fmi::Exception(BCP, "Failed to set datum: '" + itsDatum + "'");
+        throw Fmi::Exception(BCP, "Failed to set datum: '" + itsDatum + "'")
+            .addParameter("GDAL error", CPLGetLastErrorMsg());
       datum = std::make_shared<Fmi::SpatialReference>(crs);
     }
 
