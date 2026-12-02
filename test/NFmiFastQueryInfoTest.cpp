@@ -20,12 +20,25 @@
 #include "NFmiSaveBaseFactory.h"
 #include "NFmiStringTools.h"
 #include "NFmiTime.h"
+#include "TestQueryData.h"
 #include <regression/tframe.h>
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
 #include <memory>
 #include <string>
+
+void fillcolumnsandrows(NFmiFastQueryInfo &info)
+{
+  unsigned long nx = info.GridXNumber();
+  for (info.ResetLevel(); info.NextLevel();)
+    for (info.ResetTime(); info.NextTime();)
+      for (info.ResetLocation(); info.NextLocation();)
+      {
+        unsigned long i = info.LocationIndex();
+        info.FloatValue(10.0F * (i % nx) + 3.0F * (i / nx));
+      }
+}
 
 using namespace std;
 
