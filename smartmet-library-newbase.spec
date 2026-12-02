@@ -24,7 +24,7 @@
 
 Summary: newbase library
 Name: %{SPECNAME}
-Version: 26.11.30
+Version: 26.12.2
 Release: 1%{?dist}.fmi
 License: MIT
 Group: Development/Libraries
@@ -39,12 +39,12 @@ BuildRequires: gdal312-devel
 BuildRequires: geos313-devel
 BuildRequires: make
 BuildRequires: rpm-build
-BuildRequires: smartmet-library-macgyver-devel >= 26.10.16
+BuildRequires: smartmet-library-macgyver-devel >= 26.12.2
 BuildRequires: smartmet-library-gis-devel >= 26.10.16
 %if %{with tests}
 BuildRequires: smartmet-library-regression
 %endif
-Requires: smartmet-library-macgyver >= 26.10.17
+Requires: smartmet-library-macgyver >= 26.12.2
 Requires: smartmet-library-gis >= 26.10.17
 Requires: %{smartmet_boost}-iostreams
 Requires: %{smartmet_boost}-regex
@@ -60,8 +60,8 @@ Requires: geos313
 #TestRequires: make
 #TestRequires: postgresql15-libs
 #TestRequires: smartmet-library-gis-devel >= 26.10.16
-#TestRequires: smartmet-library-macgyver-devel >= 26.10.16
-#TestRequires: smartmet-library-macgyver >= 26.10.17
+#TestRequires: smartmet-library-macgyver-devel >= 26.12.2
+#TestRequires: smartmet-library-macgyver >= 26.12.2
 #TestRequires: smartmet-test-data >= 26.10.30
 #TestRequires: smartmet-library-gis >= 26.10.17
 #TestRequires: smartmet-library-regression
@@ -120,7 +120,7 @@ Summary: FMI newbase development files
 Provides: %{SPECNAME}-devel
 Requires: %{SPECNAME} = %{version}-%{release}
 Requires: smartmet-library-gis-devel >= 26.10.16
-Requires: smartmet-library-macgyver-devel >= 26.10.16
+Requires: smartmet-library-macgyver-devel >= 26.12.2
 Obsoletes: libsmartmet-newbase-devel < 16.12.19
 
 %description -n %{SPECNAME}-devel
@@ -166,6 +166,31 @@ for dir in /usr/lib64/python3*/site-packages; do if [ -L $dir/newbase.so ] ; the
 fi
 
 %changelog
+* Wed Dec 2 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.2-1.fmi
+- Fixed several crashes and out-of-bounds accesses: FlightRouteValues with a single
+  height, bounds checks of NFmiRawData, appending an NFmiString to itself, NFmiVoidPtrList
+  after Remove and Clear, NFmiTimeDescriptor with time lists, writing an empty
+  NFmiLocationBag and the NFmiTime name tables of kChinese
+- Fixed endless loops in settings expansion and NFmiPreProcessor::Replace, and a division
+  by zero in NFmiTimeBag with a zero resolution
+- Fixed projections: NFmiAzimuthalArea at the projection centre, NFmiEquidistArea 90
+  degrees from the centre, NFmiOrthographicArea longitudes beyond 90 degrees, its
+  assignment and NewArea
+- Fixed copies and assignments keeping state of the original or of the old object:
+  NFmiParamBag, NFmiQueryData coordinate cache, NFmiTimeDescriptor flags,
+  NFmiTransformList, NFmiStationBag search tree and the H/V place descriptors
+- Fixed calculations: NFmiDataModifierMaxMean for all zero values, NaN probabilities of
+  NFmiDataModifierCombi, NFmiModMeanCalculator after several wraps, NFmiLagrange
+  interpolation, negative bearings of NFmiLocation::Direction, PreviousMetTime over the
+  turn of the year, NFmiRect::Intersection and IsEmpty, and the location index after
+  CachedInterpolation
+- Fixed NFmiTimeList equality and Next/Previous after Find
+- Fixed file and string utilities: CopyFile of an empty file, FileComplete,
+  PathWithoutLastDirectory of relative paths, Extension and Suffix with a dot in a
+  directory name, ChangeScandinavian, NFmiStringTools::Join with empty words,
+  NFmiLogger::RemoveLevel and WriteTextData of NFmiDataPool and NFmiGridBase
+- Removed the unused NFmiQueryData operator== and IsEqual
+
 * Mon Nov 30 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.11.30-1.fmi
 - GDAL error messages are now included in the exceptions thrown when a GDAL call fails
 
