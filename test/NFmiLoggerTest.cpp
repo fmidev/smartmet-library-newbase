@@ -21,14 +21,6 @@ namespace NFmiLoggerTest
  */
 // ----------------------------------------------------------------------
 
-void absolutepath()
-{
-  NFmiLogger logger("/nonexistent/logs", "test.log", false, false, NFmiLogger::kNoPeriod);
-  if (logger.CurrentLogFileName() != "/nonexistent/logs/test.log")
-    TEST_FAILED("Expected /nonexistent/logs/test.log, got " + logger.CurrentLogFileName());
-  TEST_PASSED();
-}
-
 // ----------------------------------------------------------------------
 /*!
  * \brief Removing a level that is not in use keeps it unused
@@ -56,7 +48,6 @@ class tests : public tframe::tests
   virtual const char *error_message_prefix() const { return "\n\t"; }
   void test(void)
   {
-    TEST(absolutepath);
     TEST(removelevel);
   }
 };

@@ -9,8 +9,11 @@
 #include "NFmiAreaFactory.h"
 #include "NFmiGrid.h"
 #include "NFmiPoint.h"
+#include "NFmiLatLonArea.h"
+#include "NFmiDataPool.h"
 #include "NFmiFileSystem.h"
 #include <cstdio>
+#include <vector>
 #include <regression/tframe.h>
 #include <cmath>
 #include <iostream>
@@ -112,9 +115,12 @@ void gridtextdata()
 class tests : public tframe::tests
 {
   virtual const char* error_message_prefix() const { return "\n\t"; }
-  void test(void) { TEST(gridtolatlon); }
+  void test(void)
+  {
+    TEST(gridtolatlon);
     TEST(datapooltextdata);
     TEST(gridtextdata);
+  }
 };
 
 }  // namespace NFmiGridTest

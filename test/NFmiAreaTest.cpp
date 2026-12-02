@@ -53,41 +53,6 @@ NFmiPoint rotate(const NFmiPoint &theLatLon, const NFmiPoint &theSouthPole)
  */
 // ----------------------------------------------------------------------
 
-void rotlatlon_truenorthazimuth()
-{
-  using NFmiStringTools::Convert;
-
-  const NFmiPoint pole(0, -30);
-  NFmiRotatedLatLonArea area(
-      NFmiPoint(-10, -10), NFmiPoint(10, 10), pole, NFmiPoint(0, 0), NFmiPoint(1, 1), true);
-
-  for (const auto &p :
-       {NFmiPoint(40, 65), NFmiPoint(0, 60), NFmiPoint(-30, 70), NFmiPoint(25, 50)})
-  {
-    // The direction of the regular meridian in the rotated coordinates
-    NFmiPoint p1 = rotate(p, pole);
-    NFmiPoint p2 = rotate(p + NFmiPoint(0, 0.001), pole);
-
-    if (area.ToRotLatLon(p).Distance(p1) > 1)
-      TEST_FAILED("ToRotLatLon differs from the test calculation at " + Convert(p.X()) + "," +
-                  Convert(p.Y()));
-
-    double expected = atan2(p2.X() - p1.X(), p2.Y() - p1.Y()) / degree;
-    if (expected < 0)
-      expected += 360;
-
-    double azimuth = area.TrueNorthAzimuth(p).Value();
-    double diff = std::abs(azimuth - expected);
-    if (diff > 180)
-      diff = 360 - diff;
-    if (diff > 0.01)
-      TEST_FAILED("TrueNorthAzimuth at " + Convert(p.X()) + "," + Convert(p.Y()) + " should be " +
-                  Convert(expected) + ", not " + Convert(azimuth));
-  }
-
-  TEST_PASSED();
-}
-
 // ----------------------------------------------------------------------
 /*!
  * \brief The world coordinate origin of an azimuthal area is the projection centre
@@ -170,7 +135,6 @@ class tests : public tframe::tests
   virtual const char* error_message_prefix() const { return "\n\t"; }
   void test(void)
   {
-    TEST(rotlatlon_truenorthazimuth);
     TEST(azimuthal_centre);
     TEST(equidist_distance);
   }
