@@ -1602,6 +1602,95 @@ void globalseam()
 
 // ----------------------------------------------------------------------
 
+// InterpolatedValue(latlon, time, range) between the time steps projects the point once, also
+// for nearest point parameters and in the global seam
+
+namespace
+{
+class LocationCountingInfo : public NFmiFastQueryInfo
+{
+ public:
+  using NFmiFastQueryInfo::Location;
+  using NFmiFastQueryInfo::NFmiFastQueryInfo;
+  bool Location(const NFmiPoint& theLonLatPoint, NFmiPoint* theGridPoint = nullptr) override
+  {
+    ++count;
+    return NFmiFastQueryInfo::Location(theLonLatPoint, theGridPoint);
+  }
+  int count = 0;
+};
+}  // namespace
+
+void globalseam_projections()
+{
+  using NFmiStringTools::Convert;
+
+  NFmiParamBag pbag;
+  pbag.Add(NFmiDataIdent(NFmiParam(kFmiTemperature,
+                                   "linear",
+                                   kFloatMissing,
+                                   kFloatMissing,
+                                   kFloatMissing,
+                                   kFloatMissing,
+                                   "%.1f",
+                                   kLinearly)));
+  pbag.Add(NFmiDataIdent(NFmiParam(kFmiPressure,
+                                   "nearest",
+                                   kFloatMissing,
+                                   kFloatMissing,
+                                   kFloatMissing,
+                                   kFloatMissing,
+                                   "%.1f",
+                                   kNearestPoint)));
+  NFmiParamDescriptor pdesc(pbag);
+  NFmiMetTime t1 = TestQueryData::Time(0);
+  NFmiMetTime t2 = TestQueryData::Time(60);
+  NFmiTimeDescriptor tdesc(t1, NFmiTimeBag(t1, t2, 60));
+  NFmiLatLonArea area(NFmiPoint(0, -90), NFmiPoint(350, 90));
+  NFmiGrid grid(&area, 36, 19);
+  NFmiHPlaceDescriptor hdesc(grid);
+  NFmiVPlaceDescriptor vdesc;
+  NFmiQueryInfo qinfo(pdesc, tdesc, hdesc, vdesc);
+  std::unique_ptr<NFmiQueryData> data(NFmiQueryDataUtil::CreateEmptyData(qinfo));
+
+  LocationCountingInfo info(data.get());
+  for (info.ResetParam(); info.NextParam();)
+    for (info.ResetTime(); info.NextTime();)
+      for (info.ResetLocation(); info.NextLocation();)
+        info.FloatValue(100 + info.LatLon().X() / 10 + 10 * info.TimeIndex());
+
+  const NFmiMetTime halftime = TestQueryData::Time(30);
+  struct Case
+  {
+    FmiParameterName param;
+    double lon, lat;
+    float expected;
+  };
+  // The nearest point parameter takes the value of the later time
+  const Case cases[] = {{kFmiPressure, 101, 10, 120},  // nearest point 100E
+                        {kFmiPressure, 352, 9, 145},   // seam, nearest point 350E
+                        {kFmiPressure, 358, 11, 110},  // seam, nearest point 0E
+                        {kFmiTemperature, 105, 10, 115.5},
+                        {kFmiTemperature, 352, 5, 133}};  // seam
+  info.First();
+  for (const auto& c : cases)
+  {
+    info.Param(c.param);
+    info.count = 0;
+    float value = info.InterpolatedValue(NFmiPoint(c.lon, c.lat), halftime, 360);
+    if (std::abs(value - c.expected) > 1e-3)
+      TEST_FAILED("Value at " + Convert(c.lon) + "," + Convert(c.lat) + " should be " +
+                  Convert(c.expected) + ", not " + Convert(value));
+    if (info.count != 1)
+      TEST_FAILED("The point " + Convert(c.lon) + "," + Convert(c.lat) +
+                  " should be projected once, not " + Convert(info.count) + " times");
+  }
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+
 // A height cross section of the packed wind vector (speed * 100 + direction / 10) must interpolate
 // the wind, not the packed number. The model level winds and heights are from the MEPS test data
 // of the smartmet-test-data package.
@@ -1744,6 +1833,7 @@ class tests : public tframe::tests
     TEST(heightvalue_at_levels);
     TEST(heightvalue_missing_height);
     TEST(globalseam);
+    TEST(globalseam_projections);
     TEST(crosssectionwindvector);
   }
 };

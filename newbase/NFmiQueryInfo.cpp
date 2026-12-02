@@ -5435,17 +5435,20 @@ float NFmiQueryInfo::InterpolatedValue(const NFmiPoint &theLatLonPoint,
         IsGrid() && ((interp != kNoneInterpolation && interp != kNearestPoint) || wcParam ||
                      param == kFmiWindVectorMS);
 
+    // The point is projected once: the location is set to the nearest point, and the grid point
+    // is used for the interpolation or the global seam
     NFmiPoint gpoint;
-    if (!useGridInterpolation || !Location(theLatLonPoint, &gpoint))
+    const bool inside = Location(theLatLonPoint, &gpoint);
+    if (!useGridInterpolation || !inside)
     {
       // The point may be between the last and the first column of a global grid
-      if (IsGrid() && !wcParam && interp != kByCombinedParam)
+      if (!inside && IsGrid() && !wcParam && interp != kByCombinedParam && DoGlobalWrapFix(gpoint))
       {
-        NFmiLocationCache locCache = CalcLocationCache(theLatLonPoint);
-        if (locCache.itsLocationIndex == gStretchedGlobalGridIndex)
-          return GlobalWrapInterpolatedValue(locCache, theTime, theMaxMinuteRange, param, interp);
+        NFmiLocationCache locCache;
+        locCache.itsGridPoint = gpoint;
+        locCache.itsLocationIndex = gStretchedGlobalGridIndex;
+        return GlobalWrapInterpolatedValue(locCache, theTime, theMaxMinuteRange, param, interp);
       }
-      Location(theLatLonPoint);
       return InterpolatedValue(theTime, theMaxMinuteRange);
     }
 
