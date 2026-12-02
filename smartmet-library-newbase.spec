@@ -67,6 +67,7 @@ Requires: geos313
 #TestRequires: smartmet-library-regression
 #TestRequires: smartmet-timezones
 #TestRequires: zlib-devel
+#TestRequires: strace
 
 %if 0%{?rhel} == 8
 BuildRequires: python3.9
