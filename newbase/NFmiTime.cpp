@@ -24,6 +24,7 @@
 #include <algorithm>
 #include <ctime>
 #include <iostream>
+#include <mutex>
 
 using namespace std;
 
@@ -916,9 +917,10 @@ void NFmiTime::SetZoneDifferenceHour()
   try
   {
     // The daylight saving time state of the date of this time, not of the current time. The
-    // time is the local wall clock time (as in the default constructor), mktime decides on DST.
+    // time is the local wall clock time (as in the default constructor).
 
     struct tm nowparts{};
+#ifdef _MSC_VER
     nowparts.tm_sec = GetSec();
     nowparts.tm_min = GetMin();
     nowparts.tm_hour = GetHour();
@@ -927,6 +929,31 @@ void NFmiTime::SetZoneDifferenceHour()
     nowparts.tm_year = GetYear() - 1900;
     nowparts.tm_isdst = -1;
     (void)::mktime(&nowparts);
+#else
+    // Resolve the local time like mktime(tm_isdst=-1) but without it: glibc mktime stats the
+    // zone file under the global tz lock on every call when TZ is unset, localtime_r does not.
+    // The fields are first read as local standard time, and if the zone at that instant
+    // differs (daylight saving time), once more with that zone. Inside a clock change hour
+    // the zone in effect after the change is used, as mktime does for a skipped time (03:30
+    // is read as standard time and becomes 04:30 summer time). A repeated time is standard
+    // time, the later one; mktime there depends on its previous call.
+    static std::once_flag tz_initialized;
+    std::call_once(tz_initialized, [] { ::tzset(); });  // sets timezone for the first guess
+
+    const time_t fields = EpochTime();  // the fields read as UTC
+    const long standard_offset = -timezone;
+    const time_t standard = fields - standard_offset;  // the fields read as local standard time
+    ::localtime_r(&standard, &nowparts);
+    if (nowparts.tm_gmtoff != standard_offset)
+    {
+      const time_t t = fields - nowparts.tm_gmtoff;
+      struct tm other{};
+      ::localtime_r(&t, &other);
+      if (other.tm_gmtoff == nowparts.tm_gmtoff)
+        nowparts = other;
+      // otherwise the time is skipped and stays read as standard time
+    }
+#endif
 
 #ifdef _MSC_VER
     itsZoneDifferenceHour = static_cast<short>(

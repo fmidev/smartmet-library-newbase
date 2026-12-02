@@ -322,6 +322,78 @@ void zone_difference_from_machine()
   TEST_PASSED();
 }
 
+// SetZoneDifferenceHour reads the fields as local time like mktime(tm_isdst=-1) does, without
+// calling it (glibc mktime stats the zone file per call when TZ is unset). Inside a clock change
+// hour the zone after the change is used: a skipped time (spring) is summer time, a repeated
+// time (autumn) is standard time.
+void zone_difference_like_mktime()
+{
+  struct Clock
+  {
+    int month, day, hour, minute;
+    int zonediff;
+  };
+  struct Zone
+  {
+    const char* tz;
+    Clock skipped;   // a time in the hour skipped in spring 2026
+    Clock repeated;  // a time in the hour repeated in autumn 2026
+  };
+  const Zone zones[] = {{"Europe/Helsinki", {3, 29, 3, 30, -3}, {10, 25, 3, 30, -2}},
+                        {"America/New_York", {3, 8, 2, 30, 4}, {11, 1, 1, 30, 5}},
+                        {"Australia/Sydney", {10, 4, 2, 30, -11}, {4, 5, 2, 30, -10}},
+                        {"EET-2EEST,M3.5.0/3,M10.5.0/4", {3, 29, 3, 30, -3}, {10, 25, 3, 30, -2}}};
+
+  for (const auto& z : zones)
+  {
+    TZGuard guard(z.tz);
+    for (const auto& c : {z.skipped, z.repeated})
+    {
+      NFmiTime t(2026, c.month, c.day, c.hour, c.minute);
+      if (t.GetZoneDifferenceHour() != c.zonediff)
+        TEST_FAILED(std::string("TZ=") + z.tz + " " + t.ToStr(kYYYYMMDDHHMM).CharPtr() +
+                    ": expected " + std::to_string(c.zonediff) + ", got " +
+                    std::to_string(t.GetZoneDifferenceHour()));
+    }
+
+    // Every quarter hour of two years against mktime
+    for (int year = 2025; year <= 2026; year++)
+      for (int month = 1; month <= 12; month++)
+        for (int day = 1; day <= NFmiTime::DaysInMonth(month, year); day++)
+          for (int minute = 0; minute < 24 * 60; minute += 15)
+          {
+            // mktime with the given DST state, true if the time exists in that state
+            auto local = [&](int isdst, struct tm& parts)
+            {
+              parts = tm{};
+              parts.tm_year = year - 1900;
+              parts.tm_mon = month - 1;
+              parts.tm_mday = day;
+              parts.tm_hour = minute / 60;
+              parts.tm_min = minute % 60;
+              parts.tm_isdst = isdst;
+              (void)::mktime(&parts);
+              return (parts.tm_isdst == isdst && parts.tm_hour == minute / 60 &&
+                      parts.tm_min == minute % 60);
+            };
+            // In the repeated hour mktime(tm_isdst=-1) depends on the previous call, the
+            // standard time is used there
+            struct tm parts{};
+            struct tm summer{};
+            if (!(local(0, parts) && local(1, summer)))
+              (void)local(-1, parts);
+            const int expected = static_cast<int>(timezone / 3600 - (parts.tm_isdst > 0 ? 1 : 0));
+
+            NFmiTime t(year, month, day, minute / 60, minute % 60);
+            if (t.GetZoneDifferenceHour() != expected)
+              TEST_FAILED(std::string("TZ=") + z.tz + " " + t.ToStr(kYYYYMMDDHHMM).CharPtr() +
+                          ": mktime gives " + std::to_string(expected) + ", got " +
+                          std::to_string(t.GetZoneDifferenceHour()));
+          }
+  }
+  TEST_PASSED();
+}
+
 // ----------------------------------------------------------------------
 
 class tests : public tframe::tests
@@ -338,6 +410,7 @@ class tests : public tframe::tests
     TEST(zone_from_local_date_time);
     TEST(zone_difference_from_longitude);
     TEST(zone_difference_from_machine);
+    TEST(zone_difference_like_mktime);
   }
 };
 
