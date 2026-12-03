@@ -25,7 +25,7 @@
 Summary: newbase library
 Name: %{SPECNAME}
 Version: 26.12.3
-Release: 2%{?dist}.fmi
+Release: 3%{?dist}.fmi
 License: MIT
 Group: Development/Libraries
 URL: https://github.com/fmidev/smartmet-library-newbase
@@ -166,6 +166,10 @@ for dir in /usr/lib64/python3*/site-packages; do if [ -L $dir/newbase.so ] ; the
 fi
 
 %changelog
+* Thu Dec 3 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.3-3.fmi
+- Querydata interpolation fixes: wind direction time interpolation, grid edges and the longitude seam of global grids, values between time steps, levels and heights, gradients, NFmiMultiQueryInfo time searches
+- GetInterpolatedLevel no longer shares a static vector between threads
+
 * Thu Dec 3 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.3-2.fmi
 - Settings and preprocessor fixes: includes inside names or values, Save() changing another variable, nested comments beyond 32700 characters, namespaces leaking to the next file, #define enabled on Linux
 - NFmiLocationFinder accepts a trailing // comment in the press location format
