@@ -25,7 +25,7 @@
 Summary: newbase library
 Name: %{SPECNAME}
 Version: 26.12.3
-Release: 3%{?dist}.fmi
+Release: 4%{?dist}.fmi
 License: MIT
 Group: Development/Libraries
 URL: https://github.com/fmidev/smartmet-library-newbase
@@ -167,6 +167,13 @@ for dir in /usr/lib64/python3*/site-packages; do if [ -L $dir/newbase.so ] ; the
 fi
 
 %changelog
+* Thu Dec 3 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.3-4.fmi
+- Area and projection fixes: rotated latlon TrueNorthAzimuth, Pacific views, Lambert conformal conic across the date line, laea and stere definitions, gnomonic bounding boxes, CreateFromBBox; area and grid hash values include the projection
+- Weather, cloud and wind combined parameter decoding fixes (high cloud class, gusts, sub parameters, weather symbols)
+- NFmiTime local time handling fixes and a faster local time conversion; NFmiMetTime::now rounding; time bags with a resolution over a day
+- Data modifier and mask fixes; NFmiDataModifierStandardDeviation sums in double precision (ABI change)
+- File cleanup and logging path fixes
+
 * Thu Dec 3 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.3-3.fmi
 - Querydata interpolation fixes: wind direction time interpolation, grid edges and the longitude seam of global grids, values between time steps, levels and heights, gradients, NFmiMultiQueryInfo time searches
 - GetInterpolatedLevel no longer shares a static vector between threads
