@@ -81,6 +81,10 @@ class NFmiTime : public NFmiStaticTime
   long DifferenceInDays(const NFmiTime &anotherTime) const;
 
   short GetZoneDifferenceHour() const;
+
+  // The local time zone is resolved only once, call this after changing TZ and calling tzset()
+  static void ResetLocalZone();
+
   short GetWeekday() const;  // mon=1, tue=2,..., sat=6,  sun=7
 
   NFmiString Weekday(FmiLanguage theLanguage = kFinnish) const;

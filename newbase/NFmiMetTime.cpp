@@ -18,6 +18,7 @@
 // ======================================================================
 
 #include "NFmiMetTime.h"
+#include "NFmiLocalZone.h"
 #include "NFmiLocation.h"
 #include "NFmiStaticTime.h"
 #include <macgyver/Exception.h>
@@ -563,19 +564,7 @@ struct tm NFmiMetTime::GetSystemTime()
   {
     time_t t = 0;
     static_cast<void>(time(&t));
-    tm ret{};
-
-#ifdef _MSC_VER
-    // OBS! There are no thread safe localtime(_r) or gmtime(_r) functions in MSVC++ 2008 (or
-    // before). Closest things available are some what safer (but not thread safe) and with almost
-    // same function definitions are the localtime_s and gmtime_s -functions. Parameters are ordered
-    // otherway round and their return value is success status, not struct tm pointer.
-
-    ::gmtime_s(&ret, &t);
-
-#else
-    gmtime_r(&t, &ret);
-#endif
+    const struct tm ret = NFmiLocalZone::UtcTime(t);
 
     return ret;
   }
@@ -704,18 +693,7 @@ const NFmiTime NFmiMetTime::CorrectLocalTime() const
 
     // As local time
 
-    struct ::tm local{};
-
-#ifdef _MSC_VER
-    // OBS! There are no thread safe localtime(_r) or gmtime(_r) functions in MSVC++ 2008 (or
-    // before). Closest things available are some what safer (but not thread safe) and with almost
-    // same function definitions are the localtime_s and gmtime_s -functions. Parameters are ordered
-    // otherway round and their return value is success status, not struct tm pointer.
-
-    ::localtime_s(&local, &epochtime);
-#else
-    ::localtime_r(&epochtime, &local);
-#endif
+    const struct tm local = NFmiLocalZone::LocalTime(epochtime);
 
     // And build a NFmiTime from the result
 

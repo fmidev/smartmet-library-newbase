@@ -17,6 +17,7 @@
 // ======================================================================
 
 #include "NFmiTime.h"
+#include "NFmiLocalZone.h"
 #include "NFmiLocation.h"
 #include "NFmiSettings.h"
 #include "NFmiValueString.h"
@@ -24,7 +25,6 @@
 #include <algorithm>
 #include <ctime>
 #include <iostream>
-#include <mutex>
 
 using namespace std;
 
@@ -919,8 +919,8 @@ void NFmiTime::SetZoneDifferenceHour()
     // The daylight saving time state of the date of this time, not of the current time. The
     // time is the local wall clock time (as in the default constructor).
 
-    struct tm nowparts{};
 #ifdef _MSC_VER
+    struct tm nowparts{};
     nowparts.tm_sec = GetSec();
     nowparts.tm_min = GetMin();
     nowparts.tm_hour = GetHour();
@@ -929,46 +929,52 @@ void NFmiTime::SetZoneDifferenceHour()
     nowparts.tm_year = GetYear() - 1900;
     nowparts.tm_isdst = -1;
     (void)::mktime(&nowparts);
+
+    // Visual C++ 2015 no longer provides the unsafe global variable timezone, hence the
+    // _timezone macro must be used (available also in older VC++ versions)
+    itsZoneDifferenceHour =
+        static_cast<short>(_timezone / 3600 - (nowparts.tm_isdst > 0 ? 1 : 0));
 #else
     // Resolve the local time like mktime(tm_isdst=-1) but without it: glibc mktime stats the
-    // zone file under the global tz lock on every call when TZ is unset, localtime_r does not.
+    // zone file under the global tz lock on every call when TZ is unset, and localtime_r takes
+    // the same lock. NFmiLocalZone needs neither.
     // The fields are first read as local standard time, and if the zone at that instant
     // differs (daylight saving time), once more with that zone. Inside a clock change hour
     // the zone in effect after the change is used, as mktime does for a skipped time (03:30
     // is read as standard time and becomes 04:30 summer time). A repeated time is standard
     // time, the later one; mktime there depends on its previous call.
-    static std::once_flag tz_initialized;
-    std::call_once(tz_initialized, [] { ::tzset(); });  // sets timezone for the first guess
-
     const time_t fields = EpochTime();  // the fields read as UTC
-    const long standard_offset = -timezone;
-    const time_t standard = fields - standard_offset;  // the fields read as local standard time
-    ::localtime_r(&standard, &nowparts);
-    if (nowparts.tm_gmtoff != standard_offset)
+    const long standard_offset = NFmiLocalZone::StandardOffset();
+    auto info = NFmiLocalZone::InfoAt(fields - standard_offset);  // read as local standard time
+    if (info.offset != standard_offset)
     {
-      const time_t t = fields - nowparts.tm_gmtoff;
-      struct tm other{};
-      ::localtime_r(&t, &other);
-      if (other.tm_gmtoff == nowparts.tm_gmtoff)
-        nowparts = other;
+      const auto other = NFmiLocalZone::InfoAt(fields - info.offset);
+      if (other.offset == info.offset)
+        info = other;
       // otherwise the time is skipped and stays read as standard time
     }
-#endif
-
-#ifdef _MSC_VER
-    itsZoneDifferenceHour = static_cast<short>(
-        _timezone / 3600 -
-        (nowparts.tm_isdst > 0 ? 1 : 0));  // Visual C++ 2015 ei enää tye epäturvallista globaali
-                             // muuttujaa timezone:a, siksi pitää käyttää _timezone
-                             // makroa (löytyy myös vanhemmista VC++ versioista)
-#else
-    itsZoneDifferenceHour = static_cast<short>(timezone / 3600 - (nowparts.tm_isdst > 0 ? 1 : 0));
+    itsZoneDifferenceHour = static_cast<short>(-standard_offset / 3600 - (info.isdst ? 1 : 0));
 #endif
   }
   catch (...)
   {
     throw Fmi::Exception::Trace(BCP, "Operation failed!");
   }
+}
+
+// ----------------------------------------------------------------------
+/*!
+ * \brief Resolve the local time zone again
+ *
+ * The local time zone is resolved only once for speed. A program which
+ * changes the TZ environment variable must call this after tzset() for
+ * the change to take effect in the zone differences.
+ */
+// ----------------------------------------------------------------------
+
+void NFmiTime::ResetLocalZone()
+{
+  NFmiLocalZone::Reset();
 }
 
 // ----------------------------------------------------------------------
@@ -1008,22 +1014,9 @@ short NFmiTime::CalcZoneDifferenceHour(float theLongitude) const
                                      // palautetaan vanha arvo
 
     // The daylight saving time state of the date of this time, not of the current time
-    struct tm newtime{};
-    time_t aclock = EpochTime();
+    const time_t aclock = EpochTime();
 
-#ifdef _MSC_VER
-    // OBS! There are no thread safe localtime(_r) or gmtime(_r) functions in MSVC++ 2008 (or
-    // before). Closest things available are some what safer (but not thread safe) and with almost
-    // same function definitions are the localtime_s and gmtime_s -functions. Parameters are ordered
-    // otherway round and their return value is success status, not struct tm pointer.
-
-    ::localtime_s(&newtime, &aclock);
-
-#else
-    ::localtime_r(&aclock, &newtime);
-#endif
-
-    auto theWinterTimeDiff = short(newtime.tm_isdst > 0 ? 1 : 0);
+    auto theWinterTimeDiff = short(NFmiLocalZone::InfoAt(aclock).isdst ? 1 : 0);
 
     // UTC - local: daylight saving time makes the difference smaller on both sides of Greenwich
     if (theLongitude < 0)

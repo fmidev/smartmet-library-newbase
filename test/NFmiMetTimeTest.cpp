@@ -222,6 +222,7 @@ class TZGuard
       oldTZ = old;
     setenv("TZ", theTZ, 1);
     tzset();
+    NFmiTime::ResetLocalZone();
   }
   ~TZGuard()
   {
@@ -230,6 +231,7 @@ class TZGuard
     else
       unsetenv("TZ");
     tzset();
+    NFmiTime::ResetLocalZone();
   }
   TZGuard(const TZGuard &) = delete;
   TZGuard &operator=(const TZGuard &) = delete;
@@ -354,6 +356,27 @@ void zone_difference_like_mktime()
         TEST_FAILED(std::string("TZ=") + z.tz + " " + t.ToStr(kYYYYMMDDHHMM).CharPtr() +
                     ": expected " + std::to_string(c.zonediff) + ", got " +
                     std::to_string(t.GetZoneDifferenceHour()));
+    }
+
+    // Daylight saving time before 1970 in July: Finland in 1942 only, the USA in both years,
+    // and never in Sydney where it is winter
+    if (z.tz == std::string("Europe/Helsinki") || z.tz == std::string("America/New_York") ||
+        z.tz == std::string("Australia/Sydney"))
+    {
+      const bool helsinki = (z.tz == std::string("Europe/Helsinki"));
+      const bool newyork = (z.tz == std::string("America/New_York"));
+      const int expected1942 = (helsinki ? -3 : newyork ? 4 : -10);
+      const int expected1960 = (helsinki ? -2 : newyork ? 4 : -10);
+      NFmiTime t1942(1942, 7, 1, 12, 0);
+      NFmiTime t1960(1960, 7, 1, 12, 0);
+      if (t1942.GetZoneDifferenceHour() != expected1942)
+        TEST_FAILED(std::string("TZ=") + z.tz + " 1942-07-01: expected " +
+                    std::to_string(expected1942) + ", got " +
+                    std::to_string(t1942.GetZoneDifferenceHour()));
+      if (t1960.GetZoneDifferenceHour() != expected1960)
+        TEST_FAILED(std::string("TZ=") + z.tz + " 1960-07-01: expected " +
+                    std::to_string(expected1960) + ", got " +
+                    std::to_string(t1960.GetZoneDifferenceHour()));
     }
 
     // Every quarter hour of two years against mktime

@@ -12,8 +12,11 @@
 // ======================================================================
 
 #include "NFmiStaticTime.h"
+#include "NFmiLocalZone.h"
 #include "NFmiValueString.h"
+#include <macgyver/DateTime.h>
 #include <macgyver/Exception.h>
+#include <chrono>
 #include <ctime>
 #include <string>
 
@@ -184,19 +187,7 @@ void NFmiStaticTime::_set2CurrentLocalTime(time_t theTime)
 {
   try
   {
-    struct tm xTime{};
-
-#ifdef _MSC_VER
-    // OBS! There are no thread safe localtime(_r) or gmtime(_r) functions in MSVC++ 2008 (or
-    // before). Closest things available are some what safer (but not thread safe) and with almost
-    // same function definitions are the localtime_s and gmtime_s -functions. Parameters are ordered
-    // otherway round and their return value is success status, not struct tm pointer.
-
-    ::localtime_s(&xTime, &theTime);
-
-#else
-    localtime_r(&theTime, &xTime);
-#endif
+    const struct tm xTime = NFmiLocalZone::LocalTime(theTime);
 
     SetYear(static_cast<short>(xTime.tm_year + 1900));
     SetMonth(static_cast<short>(xTime.tm_mon + 1));
@@ -223,19 +214,7 @@ struct tm NFmiStaticTime::GetSystemTime()
   {
     time_t t = 0;
     static_cast<void>(time(&t));
-    tm ret{};
-
-#ifdef _MSC_VER
-    // OBS! There are no thread safe localtime(_r) or gmtime(_r) functions in MSVC++ 2008 (or
-    // before). Closest things available are some what safer (but not thread safe) and with almost
-    // same function definitions are the localtime_s and gmtime_s -functions. Parameters are ordered
-    // otherway round and their return value is success status, not struct tm pointer.
-
-    ::localtime_s(&ret, &t);
-
-#else
-    localtime_r(&t, &ret);
-#endif
+    const struct tm ret = NFmiLocalZone::LocalTime(t);
     return ret;
   }
   catch (...)
@@ -805,13 +784,14 @@ std::ostream &NFmiStaticTime::Write(std::ostream &oStream) const
 
 // ----------------------------------------------------------------------
 /*!
- * A local help subroutine to convert a UTC tm to UTC time_t
+ * Convert a UTC tm to UTC time_t
  *
- * The original C code is by C.A. Lademann and Richard Kettlewell.
+ * Unlike timegm this takes no locks. Times before 1970 give negative
+ * values. Months outside 0-11 roll over to the adjacent years, and the
+ * other fields are simply added without range checks.
  *
  * \param t The UTC time as a tm struct
  * \return The UTC time as a time_t
- * \bug This has not been verified to work in SGI/Windows
  */
 // ----------------------------------------------------------------------
 
@@ -819,50 +799,25 @@ std::ostream &NFmiStaticTime::Write(std::ostream &oStream) const
 {
   try
   {
-#if 0
-
-    // This is not thread safe!!!
-
-    return ::timegm(t);  // timegm is a GNU extension
-
-#else
-
-    // Note: long instead of int so that epoch calculation would not overflow
-    const long MINUTE = 60;
-    const long HOUR = 60 * MINUTE;
-    const long DAY = 24 * HOUR;
-    const long YEAR = 365 * DAY;
-
-    const long mon[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
-
-    if (t->tm_year < 70)
-      return (static_cast<time_t>(-1));
-
-    int n = t->tm_year + 1900 - 1;
-    time_t epoch = (t->tm_year - 70) * YEAR +
-                   ((n / 4 - n / 100 + n / 400) - (1969 / 4 - 1969 / 100 + 1969 / 400)) * DAY;
-
-    int y = t->tm_year + 1900;
-    int m = 0;
-    for (int i = 0; i < t->tm_mon; i++)
+    long month = t->tm_mon;  // 0-11 after normalization
+    long year = t->tm_year + 1900L;
+    year += month / 12;
+    month %= 12;
+    if (month < 0)
     {
-      epoch += mon[m] * DAY;
-      if (m == 1 && y % 4 == 0 && (y % 100 != 0 || y % 400 == 0))
-        epoch += DAY;
-      if (++m > 11)
-      {
-        m = 0;
-        y++;
-      }
+      month += 12;
+      --year;
     }
 
-    epoch += (t->tm_mday - 1) * DAY;
-    epoch += t->tm_hour * HOUR;
-    epoch += t->tm_min * MINUTE;
-    epoch += t->tm_sec;
+    const date::sys_days first_of_month =
+        date::year(static_cast<int>(year)) / date::month(static_cast<unsigned int>(month + 1)) / 1;
 
-    return epoch;
-#endif
+    const std::chrono::seconds epoch = first_of_month.time_since_epoch() +
+                                       date::days(t->tm_mday - 1) + std::chrono::hours(t->tm_hour) +
+                                       std::chrono::minutes(t->tm_min) +
+                                       std::chrono::seconds(t->tm_sec);
+
+    return static_cast<time_t>(epoch.count());
   }
   catch (...)
   {

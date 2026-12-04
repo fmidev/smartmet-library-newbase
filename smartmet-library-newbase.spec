@@ -24,8 +24,8 @@
 
 Summary: newbase library
 Name: %{SPECNAME}
-Version: 26.12.3
-Release: 4%{?dist}.fmi
+Version: 26.12.4
+Release: 1%{?dist}.fmi
 License: MIT
 Group: Development/Libraries
 URL: https://github.com/fmidev/smartmet-library-newbase
@@ -168,6 +168,11 @@ for dir in /usr/lib64/python3*/site-packages; do if [ -L $dir/newbase.so ] ; the
 fi
 
 %changelog
+* Fri Dec 4 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.4-1.fmi
+- Local and UTC time conversions use the date library instead of libc to avoid the global time zone lock
+- Added NFmiLocalZone, and NFmiTime::ResetLocalZone to be called if TZ is changed during program execution
+- NFmiStaticTime::EpochTime and my_timegm work for times before 1970
+
 * Thu Dec 3 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.3-4.fmi
 - Area and projection fixes: rotated latlon TrueNorthAzimuth, Pacific views, Lambert conformal conic across the date line, laea and stere definitions, gnomonic bounding boxes, CreateFromBBox; area and grid hash values include the projection
 - Weather, cloud and wind combined parameter decoding fixes (high cloud class, gusts, sub parameters, weather symbols)

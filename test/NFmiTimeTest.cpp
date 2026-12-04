@@ -8,6 +8,7 @@
 #include "NFmiStringTools.h"
 #include "NFmiTime.h"
 #include <regression/tframe.h>
+#include <ctime>
 #include <iostream>
 #include <string>
 
@@ -257,6 +258,47 @@ void decodecomparevalue()
  * \brief A language without name tables (kChinese) must not read past the tables
  */
 // ----------------------------------------------------------------------
+/*!
+ * \brief Test NFmiStaticTime::EpochTime() against timegm, also before 1970
+ */
+// ----------------------------------------------------------------------
+
+void epochtime()
+{
+  // Explicit values
+  if (NFmiTime(1970, 1, 1, 0, 0, 0).EpochTime() != 0)
+    TEST_FAILED("1970-01-01 00:00:00 should be 0");
+  if (NFmiTime(1969, 12, 31, 23, 59, 59).EpochTime() != -1)
+    TEST_FAILED("1969-12-31 23:59:59 should be -1");
+  if (NFmiTime(1900, 1, 1, 0, 0, 0).EpochTime() != -2208988800L)
+    TEST_FAILED("1900-01-01 00:00:00 should be -2208988800");
+  if (NFmiTime(2000, 2, 29, 12, 0, 0).EpochTime() != 951825600L)
+    TEST_FAILED("2000-02-29 12:00:00 should be 951825600");
+
+  // The first and last days of every month, which covers the leap day rules of 1900 and 2000
+  for (short year = 1890; year <= 2110; year++)
+    for (short month = 1; month <= 12; month++)
+      for (short day : {short(1), NFmiTime::DaysInMonth(month, year)})
+      {
+        struct tm parts{};
+        parts.tm_year = year - 1900;
+        parts.tm_mon = month - 1;
+        parts.tm_mday = day;
+        parts.tm_hour = 13;
+        parts.tm_min = 47;
+        parts.tm_sec = 11;
+        const time_t expected = ::timegm(&parts);
+        const time_t epoch = NFmiTime(year, month, day, 13, 47, 11).EpochTime();
+        if (epoch != expected)
+          TEST_FAILED(std::to_string(year) + "-" + std::to_string(month) + "-" +
+                      std::to_string(day) + ": expected " + std::to_string(expected) + ", got " +
+                      std::to_string(epoch));
+      }
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
 
 void language_without_names()
 {
@@ -293,6 +335,7 @@ class tests : public tframe::tests
     TEST(getcomparevalue);
     TEST(decodecomparevalue);
     TEST(language_without_names);
+    TEST(epochtime);
   }
 };
 
