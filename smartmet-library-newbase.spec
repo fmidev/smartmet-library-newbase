@@ -122,6 +122,7 @@ Provides: %{SPECNAME}-devel
 Requires: %{SPECNAME} = %{version}-%{release}
 Requires: smartmet-library-gis-devel >= 26.12.3
 Requires: smartmet-library-macgyver-devel >= 26.12.3
+Requires: %{smartmet_boost}-devel
 Obsoletes: libsmartmet-newbase-devel < 16.12.19
 
 %description -n %{SPECNAME}-devel
