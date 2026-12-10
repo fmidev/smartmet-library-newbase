@@ -64,7 +64,7 @@ enum FmiTimeLocalization
 };
 
 //! Undocumented
-enum FmiStationType
+enum FmiStationType : unsigned int
 {
   kNone,
   kWMO,

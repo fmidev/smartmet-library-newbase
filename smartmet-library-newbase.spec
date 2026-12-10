@@ -169,7 +169,8 @@ fi
 
 %changelog
 * Thu Dec 10 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.10-1.fmi
-- Fixed reading corrupt querydata: wrong class ids, huge string lengths and a leak
+- Fixed reading corrupt querydata: wrong class ids, huge string lengths, missing descriptors and leaks
+- FmiStationType has an explicit underlying type so that any stored station type is a valid value
 
 * Tue Dec  8 2026 Andris Pavēnis <andris.pavenis@fmi.fi> 26.12.8-2.fmi
 - Repackage

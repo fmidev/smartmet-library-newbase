@@ -237,7 +237,6 @@ NFmiRawData::Pimple::Pimple(istream& file, size_t size, bool endianswap)
 {
   try
   {
-    delete itsData;
     itsData = new float[itsSize];
 
     // Backward compatibility:
@@ -297,6 +296,9 @@ NFmiRawData::Pimple::Pimple(istream& file, size_t size, bool endianswap)
   }
   catch (...)
   {
+    // The destructor is not run if the constructor throws
+    delete[] itsData;
+    itsData = nullptr;
     throw Fmi::Exception::Trace(BCP, "Operation failed!");
   }
 }

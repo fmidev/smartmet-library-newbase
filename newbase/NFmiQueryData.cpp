@@ -20,6 +20,7 @@
 #include "NFmiTimeDescriptor.h"
 #include <macgyver/Exception.h>
 #include <macgyver/FileSystem.h>
+#include <macgyver/StringConversion.h>
 #include <fstream>
 #include <iostream>
 #include <utility>
@@ -169,6 +170,18 @@ void NFmiQueryData::Write(const std::string &filename, bool forceBinaryFormat) c
   }
 }
 
+namespace
+{
+// NFmiQueryInfo::Read stops without reading the descriptors if the class is not
+// querydata, and the descriptors would then be used as null pointers
+void checkQueryInfoClass(const NFmiQueryInfo &theInfo)
+{
+  if (theInfo.NewClassId() != kNFmiQueryInfo && theInfo.NewClassId() != kNFmiRadarQueryInfo)
+    throw Fmi::Exception(BCP, "Input does not contain querydata")
+        .addParameter("Class", Fmi::to_string(theInfo.NewClassId()));
+}
+}  // namespace
+
 // ----------------------------------------------------------------------
 /*!
  * Destructor
@@ -258,6 +271,7 @@ void NFmiQueryData::ReadFile(const string &filename, bool theMemoryMapFlag)
   {
     Fmi::IStream filter(file, filename);
     filter >> *itsQueryInfo;
+    checkQueryInfoClass(*itsQueryInfo);
     itsRawData = new NFmiRawData(filter, itsQueryInfo->Size(), itsQueryInfo->DoEndianByteSwap());
     if (!filter.good())
       throw Fmi::Exception(BCP, "Error while reading '" + filename + "'");
@@ -267,6 +281,7 @@ void NFmiQueryData::ReadFile(const string &filename, bool theMemoryMapFlag)
     // Olion sisäinen infoversio numero jää itsQueryInfo:on talteen.
 
     file >> *itsQueryInfo;
+    checkQueryInfoClass(*itsQueryInfo);
 
     bool use_mmap = theMemoryMapFlag;
 
@@ -785,6 +800,7 @@ std::istream &NFmiQueryData::Read(std::istream &file)
     // Olion sisäinen infoversio numero jää itsQueryInfo:on talteen.
     itsQueryInfo = new NFmiQueryInfo();
     file >> *itsQueryInfo;
+    checkQueryInfoClass(*itsQueryInfo);
 
     itsRawData = new NFmiRawData(file, itsQueryInfo->Size(), itsQueryInfo->DoEndianByteSwap());
 
