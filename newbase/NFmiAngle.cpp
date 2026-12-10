@@ -17,6 +17,7 @@
 #include "NFmiAngle.h"
 #include <macgyver/Exception.h>
 #include <macgyver/Hash.h>
+#include <cmath>
 #include <string>
 
 using namespace std;
@@ -440,6 +441,10 @@ void NFmiLongitude::SetValue(double theAngle, FmiAngleUnit theUnit)
 {
   try
   {
+    // Reduce large angles first, the recursion below handles one turn at a time
+    if (std::fabs(theAngle) >= 720)
+      theAngle = std::fmod(theAngle, 360.0);
+
     if (fPacificView)
     {
       if (::fabs(theAngle - 360.) < 0.0000001)

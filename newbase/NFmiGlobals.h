@@ -36,7 +36,7 @@ enum FmiLanguage
 };
 
 //! Undocumented
-enum FmiInterpolationMethod
+enum FmiInterpolationMethod : unsigned int
 {
   kNoneInterpolation,
   kLinearly,
