@@ -78,4 +78,13 @@ const unsigned int KNFmiMaxClass = 99;
 
 void* CreateSaveBase(unsigned int classId);
 
+class NFmiArea;
+class NFmiGrid;
+class NFmiLocationBag;
+
+// Typed factories for reading data: they throw if the class is not of the expected kind
+NFmiArea* CreateArea(unsigned int classId);
+NFmiGrid* CreateGrid(unsigned int classId);
+NFmiLocationBag* CreateLocationBag(unsigned int classId);
+
 // ======================================================================

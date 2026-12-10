@@ -100,3 +100,81 @@ void *CreateSaveBase(unsigned int classId)
 }
 
 // ======================================================================
+
+// ----------------------------------------------------------------------
+/*!
+ * \brief Create an area based on a class ID read from data
+ */
+// ----------------------------------------------------------------------
+
+NFmiArea *CreateArea(unsigned int classId)
+{
+  switch (classId)
+  {
+    case kNFmiLambertEqualArea:
+      return new NFmiLambertEqualArea;
+    case kNFmiLatLonArea:
+      return new NFmiLatLonArea;
+    case kNFmiRotatedLatLonArea:
+      return new NFmiRotatedLatLonArea;
+    case kNFmiStereographicArea:
+      return new NFmiStereographicArea;
+    case kNFmiYKJArea:
+      return new NFmiYKJArea;
+    case kNFmiEquiDistArea:
+      return new NFmiEquidistArea;
+    case kNFmiMercatorArea:
+      return new NFmiMercatorArea;
+    case kNFmiWebMercatorArea:
+      return new NFmiWebMercatorArea;
+    case kNFmiGnomonicArea:
+      return new NFmiGnomonicArea;
+    case kNFmiLambertConformalConicArea:
+      return new NFmiLambertConformalConicArea;
+    case kNFmiTransverseMercatorArea:
+      return new NFmiTransverseMercatorArea;
+#ifdef UNIX
+#ifndef DISABLED_GDAL
+    case kNFmiGdalArea:
+      return new NFmiGdalArea;
+#endif
+#endif
+    default:
+      throw Fmi::Exception(BCP, "Newbase: class " + Fmi::to_string(classId) + " is not an area");
+  }
+}
+
+// ----------------------------------------------------------------------
+/*!
+ * \brief Create a grid based on a class ID read from data
+ */
+// ----------------------------------------------------------------------
+
+NFmiGrid *CreateGrid(unsigned int classId)
+{
+  if (classId == kNFmiGrid)
+    return new NFmiGrid;
+  throw Fmi::Exception(BCP, "Newbase: class " + Fmi::to_string(classId) + " is not a grid");
+}
+
+// ----------------------------------------------------------------------
+/*!
+ * \brief Create a location bag based on a class ID read from data
+ */
+// ----------------------------------------------------------------------
+
+NFmiLocationBag *CreateLocationBag(unsigned int classId)
+{
+  switch (classId)
+  {
+    case kNFmiLocationBag:
+      return new NFmiLocationBag;
+    case kNFmiStationBag:
+      return new NFmiStationBag;
+    default:
+      throw Fmi::Exception(BCP,
+                           "Newbase: class " + Fmi::to_string(classId) + " is not a location bag");
+  }
+}
+
+// ======================================================================

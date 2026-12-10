@@ -490,7 +490,7 @@ std::istream &NFmiGrid::Read(std::istream &file)
 
     if (classId)
     {
-      itsArea = static_cast<NFmiArea *>(CreateSaveBase(classId));
+      itsArea = CreateArea(classId);
       file >> *itsArea;
       NFmiArea *fixedArea = itsArea->DoPossiblePacificFix();
       if (fixedArea)

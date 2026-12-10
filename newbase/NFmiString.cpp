@@ -22,9 +22,11 @@
 #include "NFmiStringTools.h"
 #include <macgyver/Exception.h>
 #include <macgyver/Hash.h>
+#include <macgyver/StringConversion.h>
 #include <cctype>
 #include <cstring>
 #include <iostream>
+#include <limits>
 #include <string>
 
 using namespace std;
@@ -249,6 +251,10 @@ void NFmiString::Set(const unsigned char *aText,
 {
   try
   {
+    // The reserved length is an int
+    if (len >= static_cast<unsigned long>(std::numeric_limits<int>::max()))
+      throw Fmi::Exception(BCP, "String length " + Fmi::to_string(len) + " is too large");
+
     if (fReservedLength <= static_cast<int>(len))
     {
       if (fReservedLength > -1)
@@ -843,6 +849,11 @@ std::istream &NFmiString::Read(std::istream &file)
     if (file.fail())
       throw Fmi::Exception(BCP,
                            "NFmiString::Read string-length read failed, don't read the string");
+    // Strings in newbase data are names and descriptions, a huge length means corrupt data
+    const unsigned long maxLength = 10 * 1024 * 1024;
+    if (theLength > maxLength)
+      throw Fmi::Exception(BCP, "NFmiString::Read string length is too large")
+          .addParameter("Length", Fmi::to_string(theLength));
     file.get(space);
 
     Set(reinterpret_cast<const unsigned char *>(""), theLength);

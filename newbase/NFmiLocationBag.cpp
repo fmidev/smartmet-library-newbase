@@ -25,6 +25,7 @@
 #include <macgyver/Hash.h>
 #include <algorithm>
 #include <cmath>
+#include <memory>
 #include <istream>
 #include <string>
 
@@ -523,28 +524,28 @@ std::istream &NFmiLocationBag::Read(std::istream &file)
     unsigned long newSize = GetSize();
     itsLocations.reserve(newSize);
 
-    NFmiLocation* temp = nullptr;
+    std::unique_ptr<NFmiLocation> temp;
 
     switch (classID)
     {
       case kNFmiLocation:
       {
-        temp = new NFmiLocation;
+        temp = std::make_unique<NFmiLocation>();
         break;
       }
       case kNFmiStation:
       {
-        temp = new NFmiStation;
+        temp = std::make_unique<NFmiStation>();
         break;
       }
       case kNFmiRadarStation:
       {
-        temp = new NFmiRadarStation;
+        temp = std::make_unique<NFmiRadarStation>();
         break;
       }
       default:
       {
-        temp = new NFmiLocation;
+        temp = std::make_unique<NFmiLocation>();
       }
     }
 
@@ -554,7 +555,6 @@ std::istream &NFmiLocationBag::Read(std::istream &file)
       file >> *temp;
       Add(*temp);
     }
-    delete temp;
 
     Reset();
 

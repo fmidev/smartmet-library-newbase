@@ -1209,7 +1209,7 @@ std::istream &NFmiHPlaceDescriptor::Read(std::istream &file)
 
       if (classId)
       {
-        itsLocationBag = static_cast<NFmiLocationBag *>(CreateSaveBase(classId));
+        itsLocationBag = CreateLocationBag(classId);
         file >> *itsLocationBag;
 
         itsActivity = new bool[itsLocationBag->GetSize()];
@@ -1223,7 +1223,7 @@ std::istream &NFmiHPlaceDescriptor::Read(std::istream &file)
       file >> className;  // NFmiArea
       if (classId)
       {
-        itsArea = static_cast<NFmiArea *>(CreateSaveBase(classId));
+        itsArea = CreateArea(classId);
         file >> *itsArea;
       }
 
@@ -1233,7 +1233,7 @@ std::istream &NFmiHPlaceDescriptor::Read(std::istream &file)
       file >> className;  // NFmiGrid
       if (classId)
       {
-        itsGrid = static_cast<NFmiGrid *>(CreateSaveBase(classId));
+        itsGrid = CreateGrid(classId);
         file >> *itsGrid;
       }
 

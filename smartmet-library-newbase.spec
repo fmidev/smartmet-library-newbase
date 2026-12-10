@@ -24,8 +24,8 @@
 
 Summary: newbase library
 Name: %{SPECNAME}
-Version: 26.12.8
-Release: 2%{?dist}.fmi
+Version: 26.12.10
+Release: 1%{?dist}.fmi
 License: MIT
 Group: Development/Libraries
 URL: https://github.com/fmidev/smartmet-library-newbase
@@ -168,6 +168,9 @@ for dir in /usr/lib64/python3*/site-packages; do if [ -L $dir/newbase.so ] ; the
 fi
 
 %changelog
+* Thu Dec 10 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.10-1.fmi
+- Fixed reading corrupt querydata: wrong class ids, huge string lengths and a leak
+
 * Tue Dec  8 2026 Andris Pavēnis <andris.pavenis@fmi.fi> 26.12.8-2.fmi
 - Repackage
 
