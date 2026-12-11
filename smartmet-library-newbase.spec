@@ -172,6 +172,7 @@ fi
 - Fixed reading corrupt querydata: wrong class ids, huge string lengths, missing descriptors and leaks
 - FmiStationType and FmiInterpolationMethod have an explicit underlying type so that any stored value is valid
 - Fixed stack overflow when normalizing huge longitudes
+- NFmiNearTree ignores points with NaN or infinite coordinates
 
 * Tue Dec  8 2026 Andris Pavēnis <andris.pavenis@fmi.fi> 26.12.8-2.fmi
 - Repackage

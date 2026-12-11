@@ -206,7 +206,8 @@ void NFmiNearTree<T, F>::Clear()
  * later searching.
  *
  * \param theObject is an object of the templated type which is
- *        to be inserted into a Neartree
+ *        to be inserted into a Neartree. Objects with NaN or infinite
+ *        coordinates are silently ignored.
  *
  */
 // ----------------------------------------------------------------------
@@ -214,6 +215,12 @@ void NFmiNearTree<T, F>::Clear()
 template <typename T, typename F>
 void NFmiNearTree<T, F>::Insert(const value_type& theObject)
 {
+  // Objects with NaN or infinite coordinates are ignored: NaN compares false with everything,
+  // which breaks the ordering the tree relies on, and the distance to an infinite coordinate is
+  // infinite, so such an object can never be near anything. The distance of an object to itself
+  // is zero for finite coordinates and NaN otherwise (inf - inf is NaN).
+  if (!std::isfinite(functor_type()(theObject, theObject)))
+    return;
   itsInputBuffer.push_back(theObject);
 }
 

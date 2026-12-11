@@ -9,6 +9,7 @@
 #include "NFmiPoint.h"
 #include <regression/tframe.h>
 #include <iostream>
+#include <limits>
 #include <vector>
 
 //! Protection against conflicts with global functions
@@ -150,6 +151,47 @@ void nearestpoints(void)
 
 // ----------------------------------------------------------------------
 /*!
+ * \brief Test that points with NaN or infinite coordinates are ignored
+ */
+// ----------------------------------------------------------------------
+
+void nonfinite(void)
+{
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+
+  NFmiNearTree<NFmiPoint> tree;
+  tree.Insert(NFmiPoint(nan, 0));
+  tree.Insert(NFmiPoint(0, inf));
+  tree.Insert(NFmiPoint(-inf, nan));
+  tree.Insert(NFmiPoint(5, 5));
+  for (int i = 0; i < 1000; i++)
+    tree.Insert(NFmiPoint(nan, nan));
+
+  NFmiPoint result;
+  if (!tree.NearestPoint(result, NFmiPoint(0, 0)))
+    TEST_FAILED("NearestPoint failed with non-finite points in the tree");
+  if (result != NFmiPoint(5, 5))
+    TEST_FAILED("NearestPoint should ignore non-finite points");
+  if (!tree.FarthestPoint(result, NFmiPoint(0, 0)))
+    TEST_FAILED("FarthestPoint failed with non-finite points in the tree");
+  if (result != NFmiPoint(5, 5))
+    TEST_FAILED("FarthestPoint should ignore non-finite points");
+
+  std::vector<NFmiPoint> results;
+  if (tree.NearestPoints(results, NFmiPoint(0, 0), 1e6) != 1)
+    TEST_FAILED("NearestPoints should find only the finite point");
+
+  NFmiNearTree<NFmiPoint> empty;
+  empty.Insert(NFmiPoint(nan, nan));
+  if (empty.NearestPoint(result, NFmiPoint(0, 0)))
+    TEST_FAILED("A tree with only non-finite points should be empty");
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+/*!
  * The actual test suite
  */
 // ----------------------------------------------------------------------
@@ -162,6 +204,7 @@ class tests : public tframe::tests
     TEST(nearestpoint);
     TEST(farthestpoint);
     TEST(nearestpoints);
+    TEST(nonfinite);
   }
 };
 
