@@ -24,7 +24,6 @@ class NFmiTime;
 class NFmiLocation : public NFmiIndividual
 {
  public:
-  ~NFmiLocation() override = default;
   NFmiLocation() : NFmiIndividual(0, "undefined"), itsLatlon(NFmiPoint::gMissingLatlon) {}
   NFmiLocation(double theLongitude, double theLatitude)
       : NFmiIndividual(0, "undefined"), itsLatlon(theLongitude, theLatitude)

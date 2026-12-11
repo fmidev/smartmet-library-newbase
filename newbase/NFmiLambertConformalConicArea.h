@@ -13,7 +13,6 @@
 class NFmiLambertConformalConicArea : public NFmiArea
 {
  public:
-  ~NFmiLambertConformalConicArea() override = default;
   NFmiLambertConformalConicArea() = default;
   NFmiLambertConformalConicArea(const NFmiLambertConformalConicArea& theLambertConformalConicArea) =
       default;

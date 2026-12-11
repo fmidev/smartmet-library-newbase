@@ -17,6 +17,10 @@ class NFmiRect
 {
  public:
   virtual ~NFmiRect() = default;
+  NFmiRect(const NFmiRect&) = default;
+  NFmiRect& operator=(const NFmiRect&) = default;
+  NFmiRect(NFmiRect&&) = default;
+  NFmiRect& operator=(NFmiRect&&) = default;
   NFmiRect();
   NFmiRect(const NFmiPoint &theTopLeftCorner, const NFmiPoint &theBottomRightCorner);
   NFmiRect(double Left, double Top, double Right, double Bottom);

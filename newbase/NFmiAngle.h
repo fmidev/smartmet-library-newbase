@@ -26,6 +26,10 @@ class NFmiAngle
  public:
   //! Destruktori
   virtual ~NFmiAngle() = default;
+  NFmiAngle(const NFmiAngle&) = default;
+  NFmiAngle& operator=(const NFmiAngle&) = default;
+  NFmiAngle(NFmiAngle&&) = default;
+  NFmiAngle& operator=(NFmiAngle&&) = default;
   //! Konstruktori
   NFmiAngle(double theAngle = 0.0, FmiAngleUnit theUnit = kDeg);
 

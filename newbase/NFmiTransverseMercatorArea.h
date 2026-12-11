@@ -31,7 +31,6 @@
 class NFmiTransverseMercatorArea : public NFmiArea
 {
  public:
-  ~NFmiTransverseMercatorArea() override = default;
   NFmiTransverseMercatorArea();
   NFmiTransverseMercatorArea(const NFmiTransverseMercatorArea& theArea) = default;
 
