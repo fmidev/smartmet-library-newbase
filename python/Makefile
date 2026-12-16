@@ -24,7 +24,12 @@ LIBS += \
 	$(REQUIRED_LIBS) \
 	-lpthread -lrt
 
-all: newbase.so load-test
+all: ../libsmartmet-newbase.so
+	@if ! ldd ../libsmartmet-newbase.so | grep -q 'lib[at]san'; then \
+		$(MAKE) newbase.so load-test; \
+	else \
+		echo "Skipping python bindings due to ASAN/TSAN"; \
+	fi
 
 # Simple load test for verifying that the module can be loaded
 load-test: newbase.so
