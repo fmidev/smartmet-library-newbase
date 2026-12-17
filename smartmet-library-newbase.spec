@@ -24,7 +24,7 @@
 
 Summary: newbase library
 Name: %{SPECNAME}
-Version: 26.12.11
+Version: 26.12.17
 Release: 1%{?dist}.fmi
 License: MIT
 Group: Development/Libraries
@@ -168,6 +168,10 @@ for dir in /usr/lib64/python3*/site-packages; do if [ -L $dir/newbase.so ] ; the
 fi
 
 %changelog
+* Thu Dec 17 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.17-1.fmi
+- Fixed global grids of at most 600 columns to go around the globe: maps lacked the grid cell between the last and the first column
+- Fixed point values between the last and the first column of a global grid which does not begin from the point 0,-90: the values were missing
+
 * Fri Dec 11 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.11-1.fmi
 - Fixed reading corrupt querydata: wrong class ids, huge string lengths, missing descriptors and leaks
 - FmiStationType and FmiInterpolationMethod have an explicit underlying type so that any stored value is valid
