@@ -28,8 +28,7 @@
  * libc is used only when the zone cannot be resolved otherwise, for
  * example when TZ is a path to a zone file. Then tzset is called once for
  * the whole process, never once per thread: with TZ unset glibc frees and
- * duplicates its copy of TZ on every tzset call, and the global timezone
- * it sets cannot be read safely while another thread may be calling tzset.
+ * duplicates its copy of TZ on every tzset call.
  */
 // ======================================================================
 
@@ -103,8 +102,19 @@ long libc_standard_offset(unsigned int theGeneration)
   std::lock_guard<std::mutex> lock(tzset_mutex);
   if (tzset_generation != theGeneration)
   {
-    ::tzset();  // sets timezone
-    tzset_standard_offset = -timezone;
+    ::tzset();
+    const std::time_t now = std::time(nullptr);
+    struct tm parts{};
+    ::localtime_r(&now, &parts);
+    // Interpret the same local clock reading as both standard time and UTC.
+    parts.tm_hour = 12;
+    parts.tm_min = 0;
+    parts.tm_sec = 0;
+    parts.tm_isdst = 0;
+    struct tm utc_parts = parts;
+    const std::time_t local = ::mktime(&parts);
+    const std::time_t utc = ::timegm(&utc_parts);
+    tzset_standard_offset = static_cast<long>(std::difftime(utc, local));
     tzset_generation = theGeneration;
   }
   return tzset_standard_offset;
@@ -242,10 +252,30 @@ class LocalZone
     try
     {
       itsPosixZone.emplace(tz);  // a POSIX rule string
+      const std::string rule(tz);
+      std::string name;
+      auto pos = Posix::detail::read_name(rule, 0, name);
+      std::chrono::seconds standard;
+      pos = Posix::detail::read_signed_time(rule, pos, standard);
+      itsPosixStandardOffset = -static_cast<long>(standard.count());
+      if (pos < rule.size())
+      {
+        name.clear();
+        pos = Posix::detail::read_name(rule, pos, name);
+        if (!name.empty() && pos < rule.size() && rule[pos] != ',')
+        {
+          std::chrono::seconds daylight;
+          Posix::detail::read_signed_time(rule, pos, daylight);
+          // sys_info.save rounds up to minutes and cannot represent these DST states.
+          if (daylight >= standard && daylight - standard < std::chrono::minutes(1))
+            itsPosixZone.reset();
+        }
+      }
     }
     catch (...)
     {
       // left to libc
+      itsPosixZone.reset();
     }
   }
 
@@ -253,6 +283,9 @@ class LocalZone
   // timezone from the current rule of the zone too.
   long ZoneStandardOffset() const
   {
+    if (itsPosixZone)
+      return itsPosixStandardOffset;
+
     auto info = ZoneInfo(std::time(nullptr));
     for (int i = 0; i < 4 && info.save != std::chrono::minutes(0); i++)
       info = ZoneInfo(to_time_t(info.begin) - 1);
@@ -262,9 +295,9 @@ class LocalZone
       return offset;
 
     // Daylight saving time all year, as in the POSIX rules "EST5EDT4,0/0,J365/25" and
-    // "XXX3EDT4,0/0,J365/23" (negative). The save of a POSIX rule (also in the footer of a zone
-    // file) is the actual amount, but for the transitions listed in a zone file it is always
-    // one minute, which only tells that daylight saving time is in effect.
+    // "XXX3EDT4,0/0,J365/23" (negative). The save in a zone file footer is the actual amount,
+    // but for transitions listed in a zone file it is always one minute, which only tells that
+    // daylight saving time is in effect.
     if (info.save != std::chrono::minutes(1))
       return offset - static_cast<long>(std::chrono::seconds(info.save).count());
     return offset - 3600;
@@ -273,6 +306,7 @@ class LocalZone
   unsigned int itsGeneration = 0;
   const date::time_zone* itsZone = nullptr;      // zone from the database
   std::optional<Posix::time_zone> itsPosixZone;  // or zone from a POSIX rule string
+  long itsPosixStandardOffset = 0;
   long itsStandardOffset = 0;
   std::time_t itsBegin = 0;  // itsCache is valid for itsBegin <= t < itsEnd
   std::time_t itsEnd = 0;
