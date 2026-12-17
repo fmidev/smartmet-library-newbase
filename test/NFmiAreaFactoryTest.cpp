@@ -258,6 +258,65 @@ void oblique_stereographic()
 
 // ----------------------------------------------------------------------
 /*!
+ * \brief Test rotated latlon conversions against PROJ
+ *
+ * The expected coordinates are from cs2cs for the rotation +proj=ob_tran
+ * +o_proj=longlat +o_lat_p=30 +o_lon_p=0 +lon_0=0 of the southern pole 0,-30.
+ */
+// ----------------------------------------------------------------------
+
+void rotated_latlon_accuracy()
+{
+  NFmiRotatedLatLonArea area(NFmiPoint(-30, -25),
+                             NFmiPoint(40, 25),
+                             NFmiPoint(0, -30),
+                             NFmiPoint(0, 0),
+                             NFmiPoint(1, 1),
+                             true);
+
+  struct Case
+  {
+    double rlon;
+    double rlat;
+    double lon;
+    double lat;
+  };
+
+  const std::vector<Case> cases = {{-2.5, -25, -2.764425757, 34.947764979},
+                                   {0, -25, 0, 35},
+                                   {-2.5, 25, -24.505462512, 84.530850152},
+                                   {40, 25, 91.854464133, 54.347434766},
+                                   {-0.0001, 0, -0.0002, 60},
+                                   {12.235746504, 2.120633306, 24.9, 59.8}};
+
+  for (const auto& c : cases)
+  {
+    const auto latlon = area.ToRegLatLon(NFmiPoint(c.rlon, c.rlat));
+    if (std::abs(latlon.X() - c.lon) > 1e-8 || std::abs(latlon.Y() - c.lat) > 1e-8)
+      TEST_FAILED(fmt::format("Rotated {},{} should be at {},{}, not at {:.9f},{:.9f}",
+                              c.rlon,
+                              c.rlat,
+                              c.lon,
+                              c.lat,
+                              latlon.X(),
+                              latlon.Y()));
+
+    const auto rotated = area.ToRotLatLon(NFmiPoint(c.lon, c.lat));
+    if (std::abs(rotated.X() - c.rlon) > 1e-8 || std::abs(rotated.Y() - c.rlat) > 1e-8)
+      TEST_FAILED(fmt::format("{},{} should be rotated to {},{}, not to {:.9f},{:.9f}",
+                              c.lon,
+                              c.lat,
+                              c.rlon,
+                              c.rlat,
+                              rotated.X(),
+                              rotated.Y()));
+  }
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+/*!
  * \brief Test NFmiAreaFactory::Create() for gnomonic projections
  */
 // ----------------------------------------------------------------------
@@ -832,6 +891,7 @@ class tests : public tframe::tests
     TEST(create_mercator);
     TEST(create_stereographic);
     TEST(oblique_stereographic);
+    TEST(rotated_latlon_accuracy);
     TEST(create_gnomonic);
     TEST(create_orthographic_centered);
     TEST(create_equidist);

@@ -30,8 +30,8 @@ using namespace std;
 
 namespace
 {
-const double kOneRad = 57.29577951;
-const double kDegToRad = 0.017453292;
+const double kOneRad = 180 / kPii;
+const double kDegToRad = kPii / 180;
 
 // ----------------------------------------------------------------------
 /*!
@@ -71,13 +71,9 @@ NFmiPoint torotlatlon(const NFmiPoint& theLatLonPoint,
     sinyrot = std::min(std::max(sinyrot, -1.0), 1.0);
     double yrot = asin(sinyrot);
 
-    double cosyrot = cos(yrot);
-    double cosxrot = (cosypole * cosyreg * cosxreg + sinypole * sinyreg) / cosyrot;
-    cosxrot = std::min(std::max(cosxrot, -1.0), 1.0);
-    double sinxrot = cosyreg * sinxreg / cosyrot;
-    double xrot = acos(cosxrot);
-    if (sinxrot < 0)
-      xrot = -xrot;
+    // The cosine and the sine of the rotated longitude times the cosine of the rotated
+    // latitude: atan2 is accurate near the rotated prime meridian, acos of the cosine is not
+    double xrot = atan2(cosyreg * sinxreg, cosypole * cosyreg * cosxreg + sinypole * sinyreg);
 
     double lon = xrot * kOneRad;
     double lat = yrot * kOneRad;
@@ -103,15 +99,9 @@ NFmiPoint torotlatlon(const NFmiPoint& theLatLonPoint,
     SinYRot = std::min(std::max(SinYRot, -1.), 1.);
     NFmiLatitude YRot = NFmiLatitude(asin(SinYRot) * kOneRad);
 
-    double CosYRot = YRot.Cos();
-    double CosXRot = (CosYPole * CosYReg * CosXReg + SinYPole * SinYReg) / CosYRot;
-    CosXRot = std::min(std::max(CosXRot, -1.), 1.);
-    double SinXRot = CosYReg * SinXReg / CosYRot;
-    NFmiLongitude XRot = NFmiLongitude(acos(CosXRot) * kOneRad, usePacificView);
-    if (SinXRot < 0.)
-      XRot.SetValue(-XRot.Value());
-    else
-      XRot.SetValue(XRot.Value());
+    NFmiLongitude XRot = NFmiLongitude(
+        atan2(CosYReg * SinXReg, CosYPole * CosYReg * CosXReg + SinYPole * SinYReg) * kOneRad,
+        usePacificView);
 
     return NFmiPoint(XRot.Value(), YRot.Value());
 #endif
@@ -158,14 +148,9 @@ NFmiPoint toreglatlon(const NFmiPoint& theRotLatLonPoint,
 
     NFmiLatitude YReg = NFmiLatitude(asin(SinYReg) * kOneRad);
 
-    double CosYReg = YReg.Cos();
-    double CosXReg = (CosYPole * CosYRot * CosXRot - SinYPole * SinYRot) / CosYReg;
-    CosXReg = std::min(std::max(CosXReg, -1.0), 1.0);
-    double SinXReg = CosYRot * SinXRot / CosYReg;
-
-    double XRegVal = acos(CosXReg) * kOneRad;
-    if (SinXReg < 0.)
-      XRegVal = -XRegVal;
+    // atan2 is accurate near the meridian of the pole, acos of the cosine is not
+    double XRegVal =
+        atan2(CosYRot * SinXRot, CosYPole * CosYRot * CosXRot - SinYPole * SinYRot) * kOneRad;
     XRegVal = XRegVal + XPole.Value();
     NFmiLongitude XReg = NFmiLongitude(XRegVal, usePacificView);
 
