@@ -1959,6 +1959,128 @@ void globalseam_combined()
 
 // ----------------------------------------------------------------------
 
+// The seam of a global grid is interpolated as inside the grid also at a pressure or at a
+// height. The values were missing.
+
+namespace
+{
+// A global grid of temperatures on the given levels from the given longitude. The values
+// depend on the longitude, the time and the level only.
+
+std::unique_ptr<NFmiQueryData> LevelGlobalData(FmiLevelType theLevelType, double theFirstLongitude)
+{
+  NFmiParamBag pbag;
+  pbag.Add(NFmiDataIdent(NFmiParam(kFmiTemperature,
+                                   "linear",
+                                   kFloatMissing,
+                                   kFloatMissing,
+                                   kFloatMissing,
+                                   kFloatMissing,
+                                   "%.1f",
+                                   kLinearly)));
+  NFmiParamDescriptor pdesc(pbag);
+  NFmiMetTime t1 = TestQueryData::Time(0);
+  NFmiMetTime t2 = TestQueryData::Time(60);
+  NFmiTimeDescriptor tdesc(t1, NFmiTimeBag(t1, t2, 60));
+  NFmiLatLonArea area(NFmiPoint(theFirstLongitude, -90), NFmiPoint(theFirstLongitude + 350, 90));
+  NFmiGrid grid(&area, 36, 19);
+  NFmiHPlaceDescriptor hdesc(grid);
+  NFmiLevelBag lbag;
+  const auto levels = (theLevelType == kFmiPressureLevel ? std::vector<float>{1000, 850, 500}
+                                                         : std::vector<float>{100, 500, 1000});
+  for (auto level : levels)
+    lbag.AddLevel(NFmiLevel(theLevelType, level));
+  NFmiVPlaceDescriptor vdesc(lbag);
+  NFmiQueryInfo qinfo(pdesc, tdesc, hdesc, vdesc);
+  std::unique_ptr<NFmiQueryData> data(NFmiQueryDataUtil::CreateEmptyData(qinfo));
+
+  NFmiFastQueryInfo info(data.get());
+  for (info.ResetLevel(); info.NextLevel();)
+    for (info.ResetTime(); info.NextTime();)
+      for (info.ResetLocation(); info.NextLocation();)
+      {
+        double lon = std::round(info.LatLon().X());
+        if (lon < 0)
+          lon += 360;
+        info.FloatValue(static_cast<float>(100 + lon / 10 + 10 * info.TimeIndex() +
+                                           info.Level()->LevelValue() / 100));
+      }
+  return data;
+}
+}  // namespace
+
+void globalseam_levels()
+{
+  using NFmiStringTools::Convert;
+
+  struct Point
+  {
+    double lonA, lonB, lat;
+  };
+
+  const std::vector<Point> points = {
+      {355, -5, 5}, {352.5, -7.5, 25}, {-2.5, -2.5, 5}, {360, 0, 0}, {360, 0, 45}, {355, -5, 90}};
+
+  std::string msg;
+
+  for (auto levelType : {kFmiPressureLevel, kFmiHeight})
+  {
+    // The seam of grid A is between 350E and 0E, in grid B the same points are inside the grid
+    auto dataA = LevelGlobalData(levelType, 0);
+    auto dataB = LevelGlobalData(levelType, -180);
+    NFmiFastQueryInfo infoA(dataA.get());
+    NFmiFastQueryInfo infoB(dataB.get());
+    infoA.First();
+    infoB.First();
+
+    for (const auto& p : points)
+      for (long minutes : {0L, 30L})
+      {
+        const NFmiMetTime t = TestQueryData::Time(minutes);
+        const NFmiPoint pointA(p.lonA, p.lat);
+        const NFmiPoint pointB(p.lonB, p.lat);
+        const std::string where =
+            std::string(levelType == kFmiPressureLevel ? "700 hPa" : "300 m") + " at " +
+            Convert(p.lonA) + "," + Convert(p.lat) + " at +" + Convert(minutes) + " minutes";
+
+        std::vector<std::pair<std::string, std::pair<float, float>>> values;
+        if (levelType == kFmiPressureLevel)
+        {
+          values.push_back({"",
+                            {infoA.PressureLevelValue(700, pointA, t, 360),
+                             infoB.PressureLevelValue(700, pointB, t, 360)}});
+          for (bool sized : {false, true})
+          {
+            auto cacheA =
+                (sized ? infoA.CalcLocationCache(pointA, 36, 19) : infoA.CalcLocationCache(pointA));
+            auto cacheB =
+                (sized ? infoB.CalcLocationCache(pointB, 36, 19) : infoB.CalcLocationCache(pointB));
+            values.push_back(
+                {sized ? ", cached with the grid size" : ", cached",
+                 {infoA.CachedPressureLevelValue(700, cacheA, infoA.CalcTimeCache(t)),
+                  infoB.CachedPressureLevelValue(700, cacheB, infoB.CalcTimeCache(t))}});
+          }
+        }
+        else
+          values.push_back(
+              {"",
+               {infoA.HeightValue(300, pointA, t, 360), infoB.HeightValue(300, pointB, t, 360)}});
+
+        for (const auto& [what, v] : values)
+          if (v.first == kFloatMissing || std::abs(v.first - v.second) > 1e-4)
+            msg += "\n\t" + where + what + ": " + Convert(v.first) + " instead of " +
+                   Convert(v.second);
+      }
+  }
+
+  if (!msg.empty())
+    TEST_FAILED(msg);
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+
 // A height cross section of the packed wind vector (speed * 100 + direction / 10) must interpolate
 // the wind, not the packed number. The model level winds and heights are from the MEPS test data
 // of the smartmet-test-data package.
@@ -2105,6 +2227,7 @@ class tests : public tframe::tests
     TEST(globalseam_projections);
     TEST(globalseam_anywhere);
     TEST(globalseam_combined);
+    TEST(globalseam_levels);
     TEST(crosssectionwindvector);
   }
 };

@@ -4438,17 +4438,18 @@ float NFmiFastQueryInfo::PressureLevelValue(float P, const NFmiPoint &theLatlon)
 {
   try
   {
+    // The nearest location, which may be between the last and the first column of a global grid
+    NFmiPoint gpoint;
+    const bool found = (Location(theLatlon, &gpoint) || GlobalSeamLocation(gpoint));
+
     FmiInterpolationMethod interp = Param().GetParam()->InterpolationMethod();
     if (interp != kLinearly || !IsGrid())
-    {
-      Location(theLatlon);  // search for nearest location (if any)
       return PressureLevelValue(P);
-    }
 
     if (!PressureDataAvailable())  // Tarkistetaan että datassa on P parametri tai painepintadataa
       return kFloatMissing;
 
-    if (!Location(theLatlon))  // katsotaanko, oliko annettu piste hilan sisällä
+    if (!found)  // katsotaanko, oliko annettu piste hilan sisällä
       return kFloatMissing;
 
     float p1 = kFloatMissing;
@@ -4717,30 +4718,59 @@ float NFmiFastQueryInfo::HeightValue(float theHeight, const NFmiPoint &theLatlon
   {
     float value = kFloatMissing;
     FmiInterpolationMethod interp = Param().GetParam()->InterpolationMethod();
+
+    // The nearest location, which may be between the last and the first column of a global grid
+    NFmiPoint gpoint;
+    const bool inside = Location(theLatlon, &gpoint);
+    const bool inSeam = (!inside && GlobalSeamLocation(gpoint));
+
     if (interp == kLinearly && IsGrid())  // onko lineaarinen interpolointi ja hila dataa
     {
-      if (Location(theLatlon))  // katsotaanko, oliko annettu piste hilan sisällä
+      if (inside || inSeam)  // katsotaanko, oliko annettu piste hilan sisällä
       {
-        NFmiPoint gpoint = Grid()->LatLonToGrid(theLatlon);
+        if (inside)
+          gpoint = Grid()->LatLonToGrid(theLatlon);
 
         // optimointia, jos ollaan tarpeeksi lähellä hilaa, palautetaan suoraan hilan arvo
         if (fabs(gpoint.X() - round(gpoint.X())) < 0.00001 &&
             fabs(gpoint.Y() - round(gpoint.Y())) < 0.00001)
           return HeightValue(theHeight);
 
-        int bottomLeftLocIndex = GetGridDataIndex(
-            itsGridXNumber, static_cast<int>(gpoint.X()), static_cast<int>(gpoint.Y()));
-        LocationIndex(bottomLeftLocIndex);
-        float bottomLeftValue = HeightValue(theHeight);
-        // The move fails on the east edge, then the move back must be skipped
-        bool movedRight = MoveRight();
-        float bottomRightValue = HeightValue(theHeight);
-        MoveUp();
-        if (movedRight)
-          MoveLeft();
-        float topLeftValue = HeightValue(theHeight);
-        MoveRight();
-        float topRightValue = HeightValue(theHeight);
+        float bottomLeftValue = kFloatMissing;
+        float bottomRightValue = kFloatMissing;
+        float topLeftValue = kFloatMissing;
+        float topRightValue = kFloatMissing;
+        if (inSeam)
+        {
+          // The left values are in the last column and the right values in the first column. As
+          // inside the grid, the top values are those of the bottom row on the north edge.
+          const auto bottom = static_cast<unsigned long>(gpoint.Y());
+          const auto top = std::min(bottom + 1, itsGridYNumber - 1);
+          LocationIndex(bottom * itsGridXNumber + itsGridXNumber - 1);
+          bottomLeftValue = HeightValue(theHeight);
+          LocationIndex(bottom * itsGridXNumber);
+          bottomRightValue = HeightValue(theHeight);
+          LocationIndex(top * itsGridXNumber + itsGridXNumber - 1);
+          topLeftValue = HeightValue(theHeight);
+          LocationIndex(top * itsGridXNumber);
+          topRightValue = HeightValue(theHeight);
+        }
+        else
+        {
+          int bottomLeftLocIndex = GetGridDataIndex(
+              itsGridXNumber, static_cast<int>(gpoint.X()), static_cast<int>(gpoint.Y()));
+          LocationIndex(bottomLeftLocIndex);
+          bottomLeftValue = HeightValue(theHeight);
+          // The move fails on the east edge, then the move back must be skipped
+          bool movedRight = MoveRight();
+          bottomRightValue = HeightValue(theHeight);
+          MoveUp();
+          if (movedRight)
+            MoveLeft();
+          topLeftValue = HeightValue(theHeight);
+          MoveRight();
+          topRightValue = HeightValue(theHeight);
+        }
 
         auto param = static_cast<FmiParameterName>(Param().GetParamIdent());
         double dx = gpoint.X() - floor(gpoint.X());
@@ -4758,7 +4788,6 @@ float NFmiFastQueryInfo::HeightValue(float theHeight, const NFmiPoint &theLatlon
       }
       return value;
     }
-    Location(theLatlon);  // tämä hakee nearest paikan jos löytää
     return HeightValue(theHeight);
   }
   catch (...)

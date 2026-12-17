@@ -5185,6 +5185,28 @@ bool NFmiQueryInfo::DoGlobalWrapFix(const NFmiPoint &theGridPoint) const
   }
 }
 
+// ----------------------------------------------------------------------
+/*!
+ * \brief Set the location to the grid point nearest to a point between the last and the first
+ *        column of a global grid
+ *
+ * \param theGridPoint The grid point of a point outside the grid, moved to the seam if the
+ *        point is in it
+ * \return True if the point is in the seam
+ */
+// ----------------------------------------------------------------------
+
+bool NFmiQueryInfo::GlobalSeamLocation(NFmiPoint& theGridPoint)
+{
+  if (!IsGrid())
+    return false;
+  MoveToGlobalSeam(theGridPoint, fIsStrechableGlobalGrid, itsGridXNumber);
+  if (!DoGlobalWrapFix(theGridPoint))
+    return false;
+  LocationIndex(::GlobalSeamNearestIndex(theGridPoint, itsGridXNumber));
+  return true;
+}
+
 // oletus, vektori on jo alustettu sopivan kokoiseksi ja puuttuvilla arvoilla
 // arvojen sijoitus annetun vektorin indekseissä:
 
@@ -5233,8 +5255,26 @@ void NFmiQueryInfo::GetCachedPressureLevelValues(float P,
 {
   try
   {
-    LocationIndex(theLocationCache.itsLocationIndex);
     const NFmiPoint &gpoint = theLocationCache.itsGridPoint;
+    if (theLocationCache.itsLocationIndex == gStretchedGlobalGridIndex)
+    {
+      // The left values are in the last column and the right values in the first column. As
+      // inside the grid, the top values are those of the bottom row on the north edge.
+      const unsigned long xsize = Grid()->XNumber();
+      const auto bottom = static_cast<unsigned long>(gpoint.Y());
+      const auto top = std::min(bottom + 1, Grid()->YNumber() - 1);
+      LocationIndex(bottom * xsize + xsize - 1);
+      theValues[0] = PressureLevelValue(P);
+      LocationIndex(bottom * xsize);
+      theValues[1] = PressureLevelValue(P);
+      LocationIndex(top * xsize);
+      theValues[2] = PressureLevelValue(P);
+      LocationIndex(top * xsize + xsize - 1);
+      theValues[3] = PressureLevelValue(P);
+      return;
+    }
+
+    LocationIndex(theLocationCache.itsLocationIndex);
     // Otettu hilapisteen liikuttelu koodi InterpolatedValue(latlon) -metodista.
     int xShift = static_cast<int>(::round(gpoint.X())) - static_cast<int>(gpoint.X());
     int yShift = static_cast<int>(::round(gpoint.Y())) - static_cast<int>(gpoint.Y());
@@ -5270,7 +5310,7 @@ float NFmiQueryInfo::CachedPressureLevelValue(float P, const NFmiLocationCache &
 
     // metodin loputtua paikka indeksi ei saa olla muuttunut, indeksi talteen tässä!!!
     unsigned long oldLocationIndex = LocationIndex();
-    LocationIndex(theLocationCache.itsLocationIndex);
+    LocationIndex(::CachedLocationIndex(theLocationCache, Grid()));
     float value = kFloatMissing;
     if (theLocationCache.NoInterpolation())
       value = PressureLevelValue(P);
@@ -5359,7 +5399,7 @@ float NFmiQueryInfo::CachedPressureLevelValue(float P,
     // metodin loputtua paikka/aika indeksit eivät saa olla muuttuneita, indeksit talteen tässä!!!
     unsigned long oldTimeIndex = TimeIndex();
     unsigned long oldLocationIndex = LocationIndex();
-    LocationIndex(theLocationCache.itsLocationIndex);
+    LocationIndex(::CachedLocationIndex(theLocationCache, Grid()));
     TimeIndex(theTimeCache.itsTimeIndex1);
     float value = kFloatMissing;
     if (theTimeCache.NoInterpolation())
