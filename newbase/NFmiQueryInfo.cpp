@@ -87,6 +87,30 @@ class NFmiProducer;
 // datan 1. ja viimeisestä sarakkeesta.
 static const unsigned long gStretchedGlobalGridIndex = static_cast<unsigned long>(-2);
 
+// The seam of a global grid is interpolated east of the last column, where the first column
+// is the eastern edge of the last cell.
+static void MoveToGlobalSeam(NFmiPoint &theGridPoint,
+                             bool isStrechableGlobalGrid,
+                             unsigned long theXSize)
+{
+  if (!isStrechableGlobalGrid)
+    return;
+
+  // A point in the seam may be west of the first column, if the first column is not at the
+  // edge of the area the longitudes are counted from. The point is then as far east of the
+  // last column.
+
+  if (theGridPoint.X() < 0 && theGridPoint.X() > -1)
+    theGridPoint.X(theGridPoint.X() + theXSize);
+
+  // A point one full step east of the last column is at the first column, for example 180E
+  // in a grid beginning from 180W. The interpolation takes the position of the point in the
+  // cell from the fraction of the coordinate, hence the point is kept inside the cell.
+
+  if (theGridPoint.X() == theXSize)
+    theGridPoint.X(std::nextafter(static_cast<double>(theXSize), 0.0));
+}
+
 // NFmiInterpolation::WindInterpolator::Direction is the weighted mean of unit vectors, the speed
 // only has to be valid. Wind directions are interpolated without wind speeds.
 static const double kUnitWindSpeed = 1;
@@ -4031,9 +4055,11 @@ NFmiLocationCache NFmiQueryInfo::CalcLocationCache(const NFmiPoint &theLatlon,
         if (thePossibleSourceSizeX != gMissingIndex && thePossibleSourceSizeY != gMissingIndex)
           locCache.CalcIsInterpolationNeeded(thePossibleSourceSizeX, thePossibleSourceSizeY);
       }
-      else if (DoGlobalWrapFix(locCache.itsGridPoint))
+      else
       {
-        locCache.itsLocationIndex = gStretchedGlobalGridIndex;
+        MoveToGlobalSeam(locCache.itsGridPoint, fIsStrechableGlobalGrid, itsGridXNumber);
+        if (DoGlobalWrapFix(locCache.itsGridPoint))
+          locCache.itsLocationIndex = gStretchedGlobalGridIndex;
       }
     }
     return locCache;
@@ -5025,7 +5051,10 @@ bool NFmiQueryInfo::DoGlobalWrapFix(const NFmiPoint &theGridPoint) const
     if (fIsStrechableGlobalGrid)
     {
       unsigned long xsize = Grid()->XNumber();
-      if (theGridPoint.X() > xsize - 1 && theGridPoint.X() <= xsize)
+      unsigned long ysize = Grid()->YNumber();
+      // The grid does not need to reach the poles
+      if (theGridPoint.X() > xsize - 1 && theGridPoint.X() <= xsize && theGridPoint.Y() >= 0 &&
+          theGridPoint.Y() <= ysize - 1)
         return true;
     }
     return false;
@@ -5439,6 +5468,8 @@ float NFmiQueryInfo::InterpolatedValue(const NFmiPoint &theLatLonPoint,
     // is used for the interpolation or the global seam
     NFmiPoint gpoint;
     const bool inside = Location(theLatLonPoint, &gpoint);
+    if (!inside && IsGrid())
+      MoveToGlobalSeam(gpoint, fIsStrechableGlobalGrid, itsGridXNumber);
     if (!useGridInterpolation || !inside)
     {
       // The point may be between the last and the first column of a global grid

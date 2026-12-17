@@ -1691,6 +1691,121 @@ void globalseam_projections()
 
 // ----------------------------------------------------------------------
 
+// The seam of a global grid is between its last and first column wherever the grid begins,
+// and whether the grid reaches the poles or not. Only a grid beginning from the point 0,-90
+// had values in the seam.
+
+void globalseam_anywhere()
+{
+  using NFmiStringTools::Convert;
+
+  struct Point
+  {
+    double lon, lat;
+    float expected;
+  };
+
+  struct Case
+  {
+    const char* name;
+    NFmiPoint bottomleft, topright;
+    unsigned long ny;
+    std::vector<Point> points;
+  };
+
+  // The value is 100 + longitude/10, and the columns are 10 degrees apart
+  const std::vector<Case> cases = {
+      {"a grid from the antimeridian",
+       NFmiPoint(-180, -90),
+       NFmiPoint(170, 90),
+       19,
+       {{165, 5, 116.5},     // between 160E and 170E
+        {175, 5, 99.5},      // seam, between 170E (117) and 180W (82)
+        {172.5, 5, 108.25},  // seam, a quarter of the way
+        {180, 5, 82},        // seam, the antimeridian as an eastern longitude
+        {-175, 5, 82.5}}},   // between 180W and 170W
+      {"a grid from Greenwich between 60S and 60N",
+       NFmiPoint(0, -60),
+       NFmiPoint(350, 60),
+       13,
+       {{345, 5, 134.5},             // between 340E and 350E
+        {355, 5, 117.5},             // seam, between 350E (135) and 0E (100)
+        {-2.5, 5, 108.75},           // seam, as a western longitude
+        {5, 5, 100.5},               // between 0E and 10E
+        {355, 70, kFloatMissing}}},  // north of the grid at the seam
+      {"a grid from 175W to 175E",
+       NFmiPoint(-175, -85),
+       NFmiPoint(175, 85),
+       18,
+       {{178, 5, 107},    // seam, east of the last column: between 175E (117.5) and 175W (82.5)
+        {180, 5, 100},    // seam, the antimeridian
+        {-180, 5, 100},   // seam, the antimeridian as a western longitude
+        {-178, 5, 93}}},  // seam, west of the first column
+      {"a grid from 5E to 355E",
+       NFmiPoint(5, -85),
+       NFmiPoint(355, 85),
+       18,
+       {{358, 5, 125},   // seam, east of the last column: between 355E (135.5) and 5E (100.5)
+        {-2, 5, 125},    // the same point as a western longitude
+        {2, 5, 111}}}};  // seam, west of the first column
+
+  std::string msg;
+
+  for (const auto& c : cases)
+  {
+    NFmiParamBag pbag;
+    pbag.Add(NFmiDataIdent(NFmiParam(kFmiTemperature,
+                                     "linear",
+                                     kFloatMissing,
+                                     kFloatMissing,
+                                     kFloatMissing,
+                                     kFloatMissing,
+                                     "%.1f",
+                                     kLinearly)));
+    NFmiParamDescriptor pdesc(pbag);
+    NFmiMetTime t1 = TestQueryData::Time(0);
+    NFmiMetTime t2 = TestQueryData::Time(60);
+    NFmiTimeDescriptor tdesc(t1, NFmiTimeBag(t1, t2, 60));
+    NFmiLatLonArea area(c.bottomleft, c.topright);
+    NFmiGrid grid(&area, 36, c.ny);
+    NFmiHPlaceDescriptor hdesc(grid);
+    NFmiVPlaceDescriptor vdesc;
+    NFmiQueryInfo qinfo(pdesc, tdesc, hdesc, vdesc);
+    std::unique_ptr<NFmiQueryData> data(NFmiQueryDataUtil::CreateEmptyData(qinfo));
+
+    NFmiFastQueryInfo info(data.get());
+    for (info.ResetParam(); info.NextParam();)
+      for (info.ResetTime(); info.NextTime();)
+        for (info.ResetLocation(); info.NextLocation();)
+          info.FloatValue(100 + info.LatLon().X() / 10);
+
+    info.First();
+    info.Param(kFmiTemperature);
+
+    for (const auto& p : c.points)
+    {
+      float value = info.InterpolatedValue(NFmiPoint(p.lon, p.lat), t1, 360);
+      if (std::abs(value - p.expected) > 1e-3)
+        msg += std::string("\n\t") + c.name + ": the value at " + Convert(p.lon) + "," +
+               Convert(p.lat) + " should be " + Convert(p.expected) + ", not " + Convert(value);
+
+      // Between the time steps the point takes another route to the seam
+      value = info.InterpolatedValue(NFmiPoint(p.lon, p.lat), TestQueryData::Time(30), 360);
+      if (std::abs(value - p.expected) > 1e-3)
+        msg += std::string("\n\t") + c.name + ": the value between the times at " + Convert(p.lon) +
+               "," + Convert(p.lat) + " should be " + Convert(p.expected) + ", not " +
+               Convert(value);
+    }
+  }
+
+  if (!msg.empty())
+    TEST_FAILED(msg);
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+
 // A height cross section of the packed wind vector (speed * 100 + direction / 10) must interpolate
 // the wind, not the packed number. The model level winds and heights are from the MEPS test data
 // of the smartmet-test-data package.
@@ -1835,6 +1950,7 @@ class tests : public tframe::tests
     TEST(heightvalue_missing_height);
     TEST(globalseam);
     TEST(globalseam_projections);
+    TEST(globalseam_anywhere);
     TEST(crosssectionwindvector);
   }
 };

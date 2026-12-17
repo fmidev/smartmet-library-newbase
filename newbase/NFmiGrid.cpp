@@ -1072,37 +1072,32 @@ bool NFmiGrid::IsInside(const NFmiPoint &theLatLon) const
   }
 }
 
-// Maailma datoja annetaan latlon- projektioissa, niin että
-// alue menee esim. (0, -90) -> (359.5, 90) hilana, eli hila ei mene 360:een
-// vaan jaa yhtä hila saraketta vajaaksi, koska siinä olisi sama data
-// kuin mitä olisi 1. sarakkeessa 0-pituuspiirillä.
-// Tästä seuraa ongelmia kun dataa interpoloideen erilaisiin alueisiin,
-// jotka menevät Atlanti keskeisillä alueilla ja 0-pituuspiirin ylitse.
-// Tällöin tarvitaan tietoa onko data levitettävissä, eli voidaanko 1.
-// sarake ottaa käyttöön interpolaatioissa myös uudeksi viimeiseksi sarakkeeksi.
-// TODO ei ole tehty tutkimaan Atlantikeskeistä hilaa joka menee esim.
-// (-180, -90) -> (179.5, 90)
+// A global latlon grid usually lacks the column of the meridian it begins from at its eastern
+// edge, since the column would repeat the first one: the grid is for example
+// (0, -90) -> (359.5, 90) or (-180, -90) -> (179.5, 90). A point between the last and the
+// first column is interpolated from them if the grid goes around the globe, which it does if
+// the last column is at most one grid step from the first one. The grid may begin from any
+// meridian, and it does not need to reach the poles.
 bool NFmiGrid::IsStrechableGlobalGrid(const NFmiGrid &theGrid)
 {
   try
   {
-    if (theGrid.Area() && theGrid.Area()->ClassId() == kNFmiLatLonArea)
-    {
-      const NFmiArea &area = *(theGrid.Area());
-      if (area.PacificView())
-      {
-        const NFmiPoint globalBL(0, -90);
-        if (area.BottomLeftLatLon() == globalBL && area.TopRightLatLon().X() < 360)
-        {
-          float totalLongitudeDiff =
-              static_cast<float>(area.TopRightLatLon().X() - area.BottomLeftLatLon().X());
-          float gridPointLongitudeDiff = totalLongitudeDiff / (theGrid.XNumber() - 1);
-          if (360 - area.TopRightLatLon().X() <= gridPointLongitudeDiff * 1.01F)
-            return true;
-        }
-      }
-    }
-    return false;
+    if (theGrid.Area() == nullptr || theGrid.Area()->ClassId() != kNFmiLatLonArea ||
+        theGrid.XNumber() < 2)
+      return false;
+
+    const NFmiArea &area = *(theGrid.Area());
+
+    // The width of the grid eastwards from its first column
+    auto width = area.TopRightLatLon().X() - area.BottomLeftLatLon().X();
+    if (width < 0)
+      width += 360;
+
+    if (width <= 0 || width >= 360)
+      return false;
+
+    const auto step = width / (theGrid.XNumber() - 1);
+    return (360 - width <= step * 1.01);
   }
   catch (...)
   {
