@@ -21,9 +21,12 @@
 #include "NFmiSaveBaseFactory.h"
 #include "NFmiStringTools.h"
 #include "NFmiTime.h"
+#include "NFmiTotalWind.h"
+#include "NFmiWeatherAndCloudiness.h"
 #include "TestQueryData.h"
 #include <gis/CoordinateMatrix.h>
 #include <regression/tframe.h>
+#include <cmath>
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
@@ -1806,6 +1809,156 @@ void globalseam_anywhere()
 
 // ----------------------------------------------------------------------
 
+// The seam of a global grid is interpolated as inside the grid also for the combined parameters
+// and their sub parameters. The weather and its sub parameters were missing in the seam, as was
+// any parameter at the grid points of the first column, and a point halfway between the columns
+// got the value of the western column when inside the grid it gets the value of the eastern one.
+
+namespace
+{
+// A global grid of the parameters of hiladata.sqd, the weather and the wind included, from the
+// given longitude. The values depend on the longitude and the time only, the same at the
+// same longitude in any grid.
+
+std::unique_ptr<NFmiQueryData> CombinedGlobalData(double theFirstLongitude)
+{
+  NFmiQueryData source("data/hiladata.sqd");
+  NFmiParamDescriptor pdesc(source.Info()->ParamDescriptor());
+  NFmiMetTime t1 = TestQueryData::Time(0);
+  NFmiMetTime t2 = TestQueryData::Time(60);
+  NFmiTimeDescriptor tdesc(t1, NFmiTimeBag(t1, t2, 60));
+  NFmiLatLonArea area(NFmiPoint(theFirstLongitude, -90), NFmiPoint(theFirstLongitude + 350, 90));
+  NFmiGrid grid(&area, 36, 19);
+  NFmiHPlaceDescriptor hdesc(grid);
+  NFmiVPlaceDescriptor vdesc;
+  NFmiQueryInfo qinfo(pdesc, tdesc, hdesc, vdesc);
+  std::unique_ptr<NFmiQueryData> data(NFmiQueryDataUtil::CreateEmptyData(qinfo));
+
+  NFmiFastQueryInfo info(data.get());
+  const double version = info.InfoVersion();
+  for (info.ResetTime(); info.NextTime();)
+    for (info.ResetLocation(); info.NextLocation();)
+    {
+      double lon = std::round(info.LatLon().X());
+      if (lon < 0)
+        lon += 360;
+      const int t = static_cast<int>(info.TimeIndex());
+
+      info.Param(kFmiTemperature);
+      info.FloatValue(100 + lon / 10 + 10 * t);
+
+      NFmiTotalWind wind(static_cast<float>(std::fmod(lon + 20 * t + 90, 360.)),
+                         static_cast<float>(3 + lon / 50 + t),
+                         kFmiDirectionAndSpeed,
+                         version);
+      info.Param(kFmiTotalWindMS);
+      info.FloatValue(wind.TransformedFloatValue());
+
+      NFmiWeatherAndCloudiness weather(version);
+      weather.SubValue(lon / 3.5, kFmiTotalCloudCover);
+      weather.SubValue(lon / 7 + 20 * t, kFmiMiddleAndLowCloudCover);
+      weather.SubValue(lon / 100, kFmiPrecipitation1h);
+      weather.SubValue(lon >= 300 ? 1 : 0, kFmiPrecipitationForm);
+      weather.SubValue(lon >= 340 ? 2 : 1, kFmiPrecipitationType);
+      weather.SubValue(lon / 5, kFmiProbabilityThunderstorm);
+      info.Param(kFmiWeatherAndCloudiness);
+      info.FloatValue(weather.TransformedFloatValue());
+    }
+  return data;
+}
+
+bool SameValue(float theValue, float theExpected)
+{
+  // The interpolation weights of a point on a column in the seam may be off by 1e-13
+  return theValue == theExpected ||
+         std::abs(theValue - theExpected) <= 1e-6 * std::max(1.0F, std::abs(theExpected));
+}
+}  // namespace
+
+void globalseam_combined()
+{
+  using NFmiStringTools::Convert;
+
+  // The seam of grid A is between 350E and 0E, in grid B the same points are inside the grid
+  auto dataA = CombinedGlobalData(0);
+  auto dataB = CombinedGlobalData(-180);
+  NFmiFastQueryInfo infoA(dataA.get());
+  NFmiFastQueryInfo infoB(dataB.get());
+
+  struct Point
+  {
+    double lonA, lonB, lat;
+  };
+
+  const std::vector<Point> points = {{355, -5, 5},
+                                     {352.5, -7.5, 25},
+                                     {-2.5, -2.5, 5},
+                                     {360, 0, 0},    // at a grid point of the first column
+                                     {360, 0, 45},   // on the first column between the rows
+                                     {355, -5, 90},  // the north pole
+                                     {357, -3, -90}};
+
+  const std::vector<FmiParameterName> params = {kFmiTemperature,
+                                                kFmiTotalWindMS,
+                                                kFmiWindSpeedMS,
+                                                kFmiWindDirection,
+                                                kFmiWindVectorMS,
+                                                kFmiWeatherAndCloudiness,
+                                                kFmiTotalCloudCover,
+                                                kFmiPrecipitation1h,
+                                                kFmiMiddleAndLowCloudCover,
+                                                kFmiPrecipitationForm,
+                                                kFmiPrecipitationType,
+                                                kFmiWeatherSymbol3,
+                                                kFmiProbabilityThunderstorm};
+
+  std::string msg;
+
+  for (auto param : params)
+    for (const auto& p : points)
+      for (long minutes : {0L, 30L})
+      {
+        const NFmiMetTime t = TestQueryData::Time(minutes);
+        const NFmiPoint pointA(p.lonA, p.lat);
+        const NFmiPoint pointB(p.lonB, p.lat);
+
+        infoA.First();
+        infoB.First();
+        if (!infoA.Param(param) || !infoB.Param(param))
+          TEST_FAILED("Failed to set parameter " + Convert(static_cast<int>(param)));
+
+        const std::string where = "parameter " + Convert(static_cast<int>(param)) + " at " +
+                                  Convert(p.lonA) + "," + Convert(p.lat) + " at +" +
+                                  Convert(minutes) + " minutes";
+
+        float expected = infoB.InterpolatedValue(pointB, t, 360);
+        float value = infoA.InterpolatedValue(pointA, t, 360);
+        if (!SameValue(value, expected))
+          msg += "\n\t" + where + ": " + Convert(value) + " instead of " + Convert(expected);
+
+        // The cached interpolation, with and without the size of the source grid
+        for (bool sized : {false, true})
+        {
+          auto cacheA =
+              (sized ? infoA.CalcLocationCache(pointA, 36, 19) : infoA.CalcLocationCache(pointA));
+          auto cacheB =
+              (sized ? infoB.CalcLocationCache(pointB, 36, 19) : infoB.CalcLocationCache(pointB));
+          expected = infoB.CachedInterpolation(cacheB, infoB.CalcTimeCache(t));
+          value = infoA.CachedInterpolation(cacheA, infoA.CalcTimeCache(t));
+          if (!SameValue(value, expected))
+            msg += "\n\t" + where + ", cached" + (sized ? " with the grid size" : "") + ": " +
+                   Convert(value) + " instead of " + Convert(expected);
+        }
+      }
+
+  if (!msg.empty())
+    TEST_FAILED(msg);
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+
 // A height cross section of the packed wind vector (speed * 100 + direction / 10) must interpolate
 // the wind, not the packed number. The model level winds and heights are from the MEPS test data
 // of the smartmet-test-data package.
@@ -1951,6 +2104,7 @@ class tests : public tframe::tests
     TEST(globalseam);
     TEST(globalseam_projections);
     TEST(globalseam_anywhere);
+    TEST(globalseam_combined);
     TEST(crosssectionwindvector);
   }
 };

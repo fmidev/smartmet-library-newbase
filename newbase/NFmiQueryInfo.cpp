@@ -111,9 +111,127 @@ static void MoveToGlobalSeam(NFmiPoint &theGridPoint,
     theGridPoint.X(std::nextafter(static_cast<double>(theXSize), 0.0));
 }
 
+// The index of the grid point nearest to a point between the last and the first column of a
+// global grid. As inside the grid, a point halfway between the columns is nearest to the eastern
+// one.
+static unsigned long GlobalSeamNearestIndex(const NFmiPoint& theGridPoint, unsigned long theXSize)
+{
+  const double xFraction = theGridPoint.X() - std::floor(theGridPoint.X());
+  const unsigned long column = (xFraction >= 0.5 ? 0 : theXSize - 1);
+  const auto row = static_cast<unsigned long>(std::round(theGridPoint.Y()));
+  return row * theXSize + column;
+}
+
+// The location of a location cache. Between the last and the first column of a global grid
+// there is no location index, the location is the nearest grid point.
+static unsigned long CachedLocationIndex(const NFmiLocationCache& theLocationCache,
+                                         const NFmiGrid* theGrid)
+{
+  if (theLocationCache.itsLocationIndex != gStretchedGlobalGridIndex)
+    return theLocationCache.itsLocationIndex;
+  return GlobalSeamNearestIndex(theLocationCache.itsGridPoint, theGrid->XNumber());
+}
+
 // NFmiInterpolation::WindInterpolator::Direction is the weighted mean of unit vectors, the speed
 // only has to be valid. Wind directions are interpolated without wind speeds.
 static const double kUnitWindSpeed = 1;
+
+namespace
+{
+// The position of a point in a grid cell for the interpolation of combined parameters. As in
+// InterpolatedValueForWeatherAndCloudiness, a point within 0.0001 grid cells of an edge of the
+// cell is on the edge.
+double CombinedParamCellPosition(double theGridCoordinate)
+{
+  const double position = theGridCoordinate - std::floor(theGridCoordinate);
+  if (position < 0.0001)
+    return 0;
+  if (position > 1 - 0.0001)
+    return 1;
+  return position;
+}
+
+// The weighted mean of the packed combined parameters at the corners of a grid cell in the order
+// of GetCachedValues: bottom left, bottom right, top right, top left
+template <typename T>
+T CombinedParamMean(const std::array<float, 4>& theValues,
+                    const NFmiPoint& theGridPoint,
+                    double theInfoVersion)
+{
+  std::array<T, 4> corners{
+      T(theInfoVersion), T(theInfoVersion), T(theInfoVersion), T(theInfoVersion)};
+  for (std::size_t i = 0; i < corners.size(); i++)
+    corners[i].TransformFromFloatValue(theValues[i]);
+
+  const double dx = CombinedParamCellPosition(theGridPoint.X());
+  const double dy = CombinedParamCellPosition(theGridPoint.Y());
+
+  T mean(theInfoVersion);
+  mean.SetToWeightedMean(&corners[0],
+                         float((1. - dx) * (1. - dy)),
+                         &corners[1],
+                         float(dx * (1. - dy)),
+                         &corners[3],
+                         float((1. - dx) * dy),
+                         &corners[2],
+                         float(dx * dy));
+  return mean;
+}
+
+// Interpolation in space from the values at the corners of a grid cell in the order of
+// GetCachedValues: bottom left, bottom right, top right, top left
+float CornerInterpolation(const std::array<float, 4>& theValues,
+                          const NFmiPoint& gpoint,
+                          FmiParameterName param,
+                          FmiInterpolationMethod interp)
+{
+  const float bottomLeftValue = theValues[0];
+  const float bottomRightValue = theValues[1];
+  const float topRightValue = theValues[2];
+  const float topLeftValue = theValues[3];
+
+  if (param == kFmiWindDirection)
+  {
+    // The direction is the mean of unit vectors, the wind speed is not needed
+    double dx = gpoint.X() - floor(gpoint.X());
+    double dy = gpoint.Y() - floor(gpoint.Y());
+    NFmiInterpolation::WindInterpolator windInterpolator;
+    windInterpolator.operator()(kUnitWindSpeed, bottomLeftValue, (1 - dx) * (1 - dy));
+    windInterpolator.operator()(kUnitWindSpeed, bottomRightValue, dx * (1 - dy));
+    windInterpolator.operator()(kUnitWindSpeed, topRightValue, dx * dy);
+    windInterpolator.operator()(kUnitWindSpeed, topLeftValue, (1 - dx) * dy);
+
+    return static_cast<float>(windInterpolator.Direction());
+  }
+  if (param == kFmiWaveDirection)
+    return static_cast<float>(NFmiInterpolation::ModBiLinear(gpoint.X() - floor(gpoint.X()),
+                                                             gpoint.Y() - floor(gpoint.Y()),
+                                                             topLeftValue,
+                                                             topRightValue,
+                                                             bottomLeftValue,
+                                                             bottomRightValue));
+  if (param == kFmiWindVectorMS)
+    return static_cast<float>(NFmiInterpolation::WindVector(gpoint.X() - floor(gpoint.X()),
+                                                            gpoint.Y() - floor(gpoint.Y()),
+                                                            topLeftValue,
+                                                            topRightValue,
+                                                            bottomLeftValue,
+                                                            bottomRightValue));
+  if (interp == kNearestNonMissing)
+    return static_cast<float>(NFmiInterpolation::NearestNonMissing(gpoint.X() - floor(gpoint.X()),
+                                                                   gpoint.Y() - floor(gpoint.Y()),
+                                                                   topLeftValue,
+                                                                   topRightValue,
+                                                                   bottomLeftValue,
+                                                                   bottomRightValue));
+  return static_cast<float>(NFmiInterpolation::BiLinear(gpoint.X() - floor(gpoint.X()),
+                                                        gpoint.Y() - floor(gpoint.Y()),
+                                                        topLeftValue,
+                                                        topRightValue,
+                                                        bottomLeftValue,
+                                                        bottomRightValue));
+}
+}  // namespace
 
 #if 0
 // ----------------------------------------------------------------------
@@ -4059,7 +4177,16 @@ NFmiLocationCache NFmiQueryInfo::CalcLocationCache(const NFmiPoint &theLatlon,
       {
         MoveToGlobalSeam(locCache.itsGridPoint, fIsStrechableGlobalGrid, itsGridXNumber);
         if (DoGlobalWrapFix(locCache.itsGridPoint))
+        {
           locCache.itsLocationIndex = gStretchedGlobalGridIndex;
+          // As inside the grid, a point at a grid point of the first column is not interpolated
+          // when the size of the source grid is given. The grid point is kept in the seam, the
+          // location of the seam is the nearest grid point.
+          const NFmiPoint& gpoint = locCache.itsGridPoint;
+          if (thePossibleSourceSizeX != gMissingIndex && thePossibleSourceSizeY != gMissingIndex)
+            locCache.fNoInterpolation = (std::abs(gpoint.X() - std::round(gpoint.X())) < 1e-7 &&
+                                         std::abs(gpoint.Y() - std::round(gpoint.Y())) < 1e-7);
+        }
       }
     }
     return locCache;
@@ -4552,7 +4679,7 @@ float NFmiQueryInfo::CachedInterpolation(const NFmiLocationCache &theLocationCac
 
     // metodin loputtua paikka indeksi ei saa olla muuttunut, indeksi talteen tässä!!!
     unsigned long oldLocationIndex = LocationIndex();
-    LocationIndex(theLocationCache.itsLocationIndex);
+    LocationIndex(::CachedLocationIndex(theLocationCache, Grid()));
     float value = kFloatMissing;
     if (theLocationCache.NoInterpolation())
       value = FloatValue();
@@ -4574,29 +4701,26 @@ float NFmiQueryInfo::CachedInterpolation(const NFmiLocationCache &theLocationCac
       bool wcParam = IsSubParamUsed() && ::IsWeatherSubParam(*this);
       if (wcParam)  // HESSAA, hsade, sateenolomuoto ja sateen tyypit pitää hoitaa erikoistapauksina
       {
-        value = InterpolatedValueForCombinedParam(theLocationCache.itsGridPoint);
+        if (theLocationCache.itsLocationIndex == gStretchedGlobalGridIndex)
+        {
+          // The weather between the last and the first column of a global grid, interpolated as
+          // InterpolatedValueForCombinedParam interpolates it inside the grid
+          std::array<float, 4> weathers{};
+          SetIsSubParamUsed(false);
+          GetCachedValues(theLocationCache, weathers);
+          SetIsSubParamUsed(true);
+          auto weather = ::CombinedParamMean<NFmiWeatherAndCloudiness>(
+              weathers, theLocationCache.itsGridPoint, InfoVersion());
+          value = static_cast<float>(
+              weather.SubValue(static_cast<FmiParameterName>(param.GetParamIdent())));
+        }
+        else
+          value = InterpolatedValueForCombinedParam(theLocationCache.itsGridPoint);
         LocationIndex(oldLocationIndex);
         return value;
       }
       if (interp == kNearestPoint || interp == kNoneInterpolation)
-      {
-        if (theLocationCache.itsLocationIndex == gStretchedGlobalGridIndex)
-        {
-          unsigned long gridSizeX = Grid()->XNumber();
-          double xFraction = theLocationCache.itsGridPoint.X() -
-                             static_cast<int>(theLocationCache.itsGridPoint.X());
-          // xFraction:ista riippuen otetaan lähin hilapiste joko maailman oikeasta tai vasemmasta
-          // reunasta
-          int xInd = (xFraction > 0.5) ? 0 : gridSizeX - 1;
-          auto yInd = static_cast<int>(
-              round(theLocationCache.itsGridPoint
-                        .Y()));  // y-indeksi vain pyöristetään lähimpään pisteeseen
-          LocationIndex(yInd * gridSizeX + xInd);
-          value = FloatValue();
-        }
-        else
-          value = FloatValue();
-      }
+        value = FloatValue();
       else
       {
         std::array<float, 4> values{};
@@ -4929,7 +5053,7 @@ float NFmiQueryInfo::CachedInterpolation(const NFmiLocationCache &theLocationCac
     // metodin loputtua paikka/aika indeksit eivät saa olla muuttuneita, indeksit talteen tässä!!!
     unsigned long oldTimeIndex = TimeIndex();
     unsigned long oldLocationIndex = LocationIndex();
-    LocationIndex(theLocationCache.itsLocationIndex);
+    LocationIndex(::CachedLocationIndex(theLocationCache, Grid()));
     TimeIndex(theTimeCache.itsTimeIndex1);
     float value = kFloatMissing;
     if (theTimeCache.NoInterpolation())
@@ -4955,11 +5079,7 @@ float NFmiQueryInfo::CachedInterpolation(const NFmiLocationCache &theLocationCac
         {
           if (theTimeCache.itsOffset > 0.5F)
             TimeIndex(theTimeCache.itsTimeIndex2);
-          // between the last and the first column of a global grid there is no location index
-          if (theLocationCache.itsLocationIndex == gStretchedGlobalGridIndex)
-            value = CachedInterpolation(theLocationCache);
-          else
-            value = FloatValue();
+          value = FloatValue();
         }
         else
         {
@@ -5297,79 +5417,22 @@ float NFmiQueryInfo::CornerInterpolatedValue(const NFmiMetTime &theTime,
                                              FmiParameterName param,
                                              FmiInterpolationMethod interp)
 {
-  float theValue = kFloatMissing;
+  // The corners in the order of GetCachedValues: bottom left, bottom right, top right, top left
+  std::array<float, 4> values{};
   // tämä liikkuminen on melkoista viritystä
   MoveLeft(xShift);
   MoveDown(yShift);
-  float bottomLeftValue = InterpolatedValue(theTime, theMaxMinuteRange);
+  values[0] = InterpolatedValue(theTime, theMaxMinuteRange);
   // A move fails on the east or north edge, then the move back must be skipped
   bool movedRight = MoveRight(1);
-  float bottomRightValue = InterpolatedValue(theTime, theMaxMinuteRange);
-  bool movedUp = MoveUp(1);
-  float topRightValue = InterpolatedValue(theTime, theMaxMinuteRange);
+  values[1] = InterpolatedValue(theTime, theMaxMinuteRange);
+  MoveUp(1);
+  values[2] = InterpolatedValue(theTime, theMaxMinuteRange);
   if (movedRight)
     MoveLeft(1);
-  float topLeftValue = InterpolatedValue(theTime, theMaxMinuteRange);
+  values[3] = InterpolatedValue(theTime, theMaxMinuteRange);
 
-  if (param == kFmiWindDirection)
-  {
-    // The direction is the mean of unit vectors, the wind speed is not needed
-    double dx = gpoint.X() - floor(gpoint.X());
-    double dy = gpoint.Y() - floor(gpoint.Y());
-    NFmiInterpolation::WindInterpolator windInterpolator;
-    windInterpolator.operator()(kUnitWindSpeed, bottomLeftValue, (1 - dx) * (1 - dy));
-    windInterpolator.operator()(kUnitWindSpeed, bottomRightValue, dx * (1 - dy));
-    windInterpolator.operator()(kUnitWindSpeed, topRightValue, dx * dy);
-    windInterpolator.operator()(kUnitWindSpeed, topLeftValue, (1 - dx) * dy);
-
-    theValue = static_cast<float>(windInterpolator.Direction());  // meitä kiinnostaa vain
-    // tuulen suunta (tämä pitää
-    // tehdä jotenkin fiksummin)
-  }
-  else if (param == kFmiWaveDirection)
-  {
-    theValue =
-        static_cast<float>(NFmiInterpolation::ModBiLinear(gpoint.X() - floor(gpoint.X()),
-                                                          gpoint.Y() - floor(gpoint.Y()),
-                                                          topLeftValue,
-                                                          topRightValue,
-                                                          bottomLeftValue,
-                                                          bottomRightValue));
-  }
-  else if (param == kFmiWindVectorMS)
-  {
-    theValue =
-        static_cast<float>(NFmiInterpolation::WindVector(gpoint.X() - floor(gpoint.X()),
-                                                         gpoint.Y() - floor(gpoint.Y()),
-                                                         topLeftValue,
-                                                         topRightValue,
-                                                         bottomLeftValue,
-                                                         bottomRightValue));
-  }
-  else
-  {
-    if (interp == kNearestNonMissing)
-    {
-      theValue = static_cast<float>(
-          NFmiInterpolation::NearestNonMissing(gpoint.X() - floor(gpoint.X()),
-                                               gpoint.Y() - floor(gpoint.Y()),
-                                               topLeftValue,
-                                               topRightValue,
-                                               bottomLeftValue,
-                                               bottomRightValue));
-    }
-    else
-    {
-      theValue =
-          static_cast<float>(NFmiInterpolation::BiLinear(gpoint.X() - floor(gpoint.X()),
-                                                         gpoint.Y() - floor(gpoint.Y()),
-                                                         topLeftValue,
-                                                         topRightValue,
-                                                         bottomLeftValue,
-                                                         bottomRightValue));
-    }
-  }
-  return theValue;
+  return ::CornerInterpolation(values, gpoint, param, interp);
 }
 
 // ----------------------------------------------------------------------
@@ -5390,15 +5453,10 @@ float NFmiQueryInfo::GlobalWrapInterpolatedValue(const NFmiLocationCache &theLoc
   const unsigned long xsize = Grid()->XNumber();
   const unsigned long ysize = Grid()->YNumber();
 
-  if (theInterpolationMethod == kNearestPoint || theInterpolationMethod == kNoneInterpolation)
-  {
-    // the same choice of the grid point as in CachedInterpolation
-    double xFraction = gpoint.X() - static_cast<int>(gpoint.X());
-    unsigned long xInd = (xFraction > 0.5) ? 0 : xsize - 1;
-    auto yInd = static_cast<unsigned long>(round(gpoint.Y()));
-    LocationIndex(yInd * xsize + xInd);
-    return InterpolatedValue(theTime, theMaxMinuteRange);
-  }
+  // As inside the grid, the sub parameters of the weather are taken from the interpolated weather
+  const bool wcParam = IsSubParamUsed() && ::IsWeatherSubParam(*this);
+  if (wcParam)
+    SetIsSubParamUsed(false);
 
   // The corners in the order of GetCachedValues: bottom left, bottom right, top right, top left.
   // The left ones are in the last column and the right ones in the first column.
@@ -5415,10 +5473,28 @@ float NFmiQueryInfo::GlobalWrapInterpolatedValue(const NFmiLocationCache &theLoc
     values[i] = InterpolatedValue(theTime, theMaxMinuteRange);
   }
 
-  if (theParId == kFmiWindDirection)
-    return ::InterpolateWindDir(values, gpoint);
-  return CachedLocationInterpolatedValue(
-      values, theLocationCache, theInterpolationMethod, theParId);
+  if (wcParam)
+  {
+    SetIsSubParamUsed(true);
+    NFmiWeatherAndCloudiness weather(itsInfoVersion);
+    weather.TransformFromFloatValue(
+        ::CombinedParamMean<NFmiWeatherAndCloudiness>(values, gpoint, itsInfoVersion)
+            .TransformedFloatValue());
+    return static_cast<float>(weather.SubValue(theParId));
+  }
+
+  if (theInterpolationMethod == kByCombinedParam)
+  {
+    if (theParId == kFmiWeatherAndCloudiness)
+      return ::CombinedParamMean<NFmiWeatherAndCloudiness>(values, gpoint, itsInfoVersion)
+          .TransformedFloatValue();
+    if (theParId == kFmiTotalWindMS)
+      return ::CombinedParamMean<NFmiTotalWind>(values, gpoint, itsInfoVersion)
+          .TransformedFloatValue();
+    return kFloatMissing;
+  }
+
+  return ::CornerInterpolation(values, gpoint, theParId, theInterpolationMethod);
 }
 
 // ----------------------------------------------------------------------
@@ -5468,25 +5544,33 @@ float NFmiQueryInfo::InterpolatedValue(const NFmiPoint &theLatLonPoint,
     // is used for the interpolation or the global seam
     NFmiPoint gpoint;
     const bool inside = Location(theLatLonPoint, &gpoint);
-    if (!inside && IsGrid())
-      MoveToGlobalSeam(gpoint, fIsStrechableGlobalGrid, itsGridXNumber);
-    if (!useGridInterpolation || !inside)
+    if (!inside)
     {
-      // The point may be between the last and the first column of a global grid
-      if (!inside && IsGrid() && !wcParam && interp != kByCombinedParam && DoGlobalWrapFix(gpoint))
-      {
-        NFmiLocationCache locCache;
-        locCache.itsGridPoint = gpoint;
-        locCache.itsLocationIndex = gStretchedGlobalGridIndex;
-        return GlobalWrapInterpolatedValue(locCache, theTime, theMaxMinuteRange, param, interp);
-      }
-      return InterpolatedValue(theTime, theMaxMinuteRange);
+      // The point may be between the last and the first column of a global grid. The location is
+      // then set to the nearest grid point as inside the grid.
+      if (!IsGrid())
+        return InterpolatedValue(theTime, theMaxMinuteRange);
+      MoveToGlobalSeam(gpoint, fIsStrechableGlobalGrid, itsGridXNumber);
+      if (!DoGlobalWrapFix(gpoint))
+        return InterpolatedValue(theTime, theMaxMinuteRange);
+      LocationIndex(::GlobalSeamNearestIndex(gpoint, itsGridXNumber));
     }
+
+    if (!useGridInterpolation)
+      return InterpolatedValue(theTime, theMaxMinuteRange);
 
     // optimointia, jos ollaan tarpeeksi lähellä hilaa, palautetaan suoraan hilan arvo
     if (fabs(gpoint.X() - round(gpoint.X())) < 0.00001 &&
         fabs(gpoint.Y() - round(gpoint.Y())) < 0.00001)
       return InterpolatedValue(theTime, theMaxMinuteRange);
+
+    if (!inside)
+    {
+      NFmiLocationCache locCache;
+      locCache.itsGridPoint = gpoint;
+      locCache.itsLocationIndex = gStretchedGlobalGridIndex;
+      return GlobalWrapInterpolatedValue(locCache, theTime, theMaxMinuteRange, param, interp);
+    }
 
     // Location(theLatLonPoint)-metodi asettaa lähimpään hilapisteeseen, josta seuraa se,
     // että PeekLocationValue:lle pitää laskea mahdollinen siirtymä

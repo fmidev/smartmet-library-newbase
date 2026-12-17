@@ -172,6 +172,7 @@ fi
 - Fixed oblique stereographic, gnomonic and Lambert equal area areas whose true latitude is not 90: all their coordinates were missing. As in PROJ, the true latitude now sets the scale of polar projections only
 - Fixed longitudes over 90 degrees from the central meridian in oblique and south polar azimuthal areas
 - Fixed rotated latlon conversions to be exact: the coordinates were off by 0.000002 degrees, and by up to 0.0004 degrees near the meridian of the rotated pole
+- Fixed values between the last and the first column of a global grid: the weather and its sub parameters were missing, as was any parameter at a grid point of the first column reached from the east, and a parameter which is not interpolated in space got the value of the western column halfway between the columns instead of the eastern one as inside the grid
 
 * Thu Dec 17 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.17-1.fmi
 - Fixed global grids of at most 600 columns to go around the globe: maps lacked the grid cell between the last and the first column
