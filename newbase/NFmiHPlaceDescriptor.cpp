@@ -410,7 +410,7 @@ bool NFmiHPlaceDescriptor::NeedsGlobeWrap() const
 
     const auto nx = grid->XNumber();
 
-    if (x1 == kFloatMissing || x2 == kFloatMissing)
+    if (x1 == kFloatMissing || x2 == kFloatMissing || nx < 2)
       return false;
 
     /*
@@ -419,16 +419,16 @@ bool NFmiHPlaceDescriptor::NeedsGlobeWrap() const
      * top right lonlat= 359.75,90
      * xnumber= 1440
      *
-     * ==> (x1-x1)*1441/1440 = 360  ==> we need to generate an extra cell by wrapping around
+     * The columns are 359.75/1439 = 0.25 degrees apart, and 1440 of them go around the globe:
+     * (x2-x1)*1440/1439 = 360  ==> we need to generate an extra cell by wrapping around
      */
 
     auto dx = x2 - x1;
     if (dx < 0)
       dx += 360;  // PROJ.4 may return -0.25 instead of 359.75 for x2
 
-    auto test_width = dx * (nx + 1) / nx;
+    auto test_width = dx * nx / (nx - 1);
 
-    // In the GFS case the rounding error is about 1e-4
     return (std::abs(test_width - 360) < 1e-3);
   }
   catch (...)

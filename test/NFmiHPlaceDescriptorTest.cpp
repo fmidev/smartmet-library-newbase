@@ -5,6 +5,8 @@
  */
 // ======================================================================
 
+#include "NFmiAreaFactory.h"
+#include "NFmiGrid.h"
 #include "NFmiHPlaceDescriptor.h"
 #include "NFmiLocation.h"
 #include "NFmiPoint.h"
@@ -13,6 +15,7 @@
 #include "NFmiString.h"
 #include <regression/tframe.h>
 #include <iostream>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -166,6 +169,56 @@ void copyactivity()
  */
 // ----------------------------------------------------------------------
 
+// ----------------------------------------------------------------------
+
+// A grid goes around the globe if one more column at the same intervals would be the first
+// column again. A grid of at most 600 columns was not recognized.
+
+void needsglobewrap()
+{
+  struct Case
+  {
+    const char* area;
+    unsigned long nx;
+    unsigned long ny;
+    bool wrap;
+  };
+
+  const std::vector<Case> cases = {
+      // Around the globe in steps of 0.25, 0.5, 1 and 2.5 degrees from Greenwich
+      {"latlon:0,-90,359.75,90", 1440, 721, true},
+      {"latlon:0,-90,359.5,90", 720, 361, true},
+      {"latlon:0,-90,359,90", 360, 181, true},
+      {"latlon:0,-90,357.5,90", 144, 73, true},
+      // and from the antimeridian
+      {"latlon:-180,-90,179.75,90", 1440, 721, true},
+      {"latlon:-180,-90,179,90", 360, 181, true},
+      {"latlon:-180,-90,177.5,90", 144, 73, true},
+      // The first meridian is also the last column of the grid
+      {"latlon:-180,-90,180,90", 361, 181, false},
+      // The column of 359E is missing too
+      {"latlon:0,-90,358,90", 359, 181, false},
+      // Not global
+      {"latlon:0,-90,180,90", 181, 181, false},
+      {"latlon:10,50,40,70", 31, 21, false}};
+
+  std::string msg;
+  for (const auto& c : cases)
+  {
+    std::shared_ptr<NFmiArea> area(NFmiAreaFactory::Create(c.area));
+    NFmiGrid grid(area.get(), c.nx, c.ny);
+    NFmiHPlaceDescriptor hdesc(grid);
+    if (hdesc.NeedsGlobeWrap() != c.wrap)
+      msg += std::string("\n\t") + c.area + " with " + std::to_string(c.nx) + " columns " +
+             (c.wrap ? "should need" : "should not need") + " a column to go around the globe";
+  }
+
+  if (!msg.empty())
+    TEST_FAILED(msg);
+
+  TEST_PASSED();
+}
+
 class tests : public tframe::tests
 {
   virtual const char* error_message_prefix() const { return "\n\t"; }
@@ -176,6 +229,7 @@ class tests : public tframe::tests
     TEST(nearestlocations);
     TEST(isinside);
     TEST(copyactivity);
+    TEST(needsglobewrap);
   }
 };
 
