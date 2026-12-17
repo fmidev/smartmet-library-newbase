@@ -9,19 +9,27 @@
  *
  * glibc localtime_r and gmtime_r take a process wide lock on every call,
  * which makes time conversions a bottleneck in multithreaded programs.
- * The date library needs no lock, and it also tells the time range for
- * which a UTC offset is valid. Each thread caches the latest range, hence
- * most lookups are two comparisons.
+ * The date library in macgyver needs no lock, and it also tells the time
+ * range for which a UTC offset is valid. Each thread caches the latest
+ * range, hence most lookups are two comparisons.
  *
  * The time zone is resolved only once per thread: TZ is assumed not to
  * change during program execution. A program which does change it must
  * call NFmiLocalZone::Reset (or NFmiTime::ResetLocalZone).
  *
- * libc is used whenever the date library cannot be trusted to agree with
- * it: when TZ is not a zone name known to the date library (a POSIX rule
- * string such as "EET-2EEST", or a path), and for times outside the
- * transitions listed in the zone file, where libc follows the POSIX rule
- * in the footer of the file.
+ * The zone is chosen as glibc chooses it: TZ if it is set, otherwise
+ * /etc/localtime, and UTC if that is missing. A zone name is looked up in
+ * the time zone database and a POSIX rule string such as
+ * "EET-2EEST,M3.5.0/3,M10.5.0/4" is parsed with the Posix::time_zone of
+ * the date library. The rule in the footer of a zone file, which covers
+ * the times after the last transition listed in the file, is handled by
+ * macgyver (version 26.12.3 or later).
+ *
+ * libc is used only when the zone cannot be resolved otherwise, for
+ * example when TZ is a path to a zone file. Then tzset is called once for
+ * the whole process, never once per thread: with TZ unset glibc frees and
+ * duplicates its copy of TZ on every tzset call, and the global timezone
+ * it sets cannot be read safely while another thread may be calling tzset.
  */
 // ======================================================================
 
@@ -31,8 +39,15 @@
 #include <chrono>
 
 #ifndef _MSC_VER
+// ptz.h has to use the types of the date library, as in tz.cpp of macgyver
+#undef HAS_CHRONO_20
+#define HAS_CHRONO_20 0
+#include <macgyver/date_time/date/ptz.h>
 #include <atomic>
 #include <cstdlib>
+#include <mutex>
+#include <optional>
+#include <unistd.h>
 #endif
 
 namespace
@@ -76,9 +91,24 @@ struct tm make_tm(std::time_t theTime, long theOffset, int theDst)
 
 std::atomic<unsigned int> local_zone_generation{1};
 
-// The limits of the times for which the date library is used
-const std::time_t first_trusted_time = -5364662400;  // 1800-01-01
-const std::time_t last_trusted_time = 32503680000;   // 3000-01-01
+// ----------------------------------------------------------------------
+// libc fallback
+
+std::mutex tzset_mutex;
+unsigned int tzset_generation = 0;  // guarded by tzset_mutex
+long tzset_standard_offset = 0;     // guarded by tzset_mutex
+
+long libc_standard_offset(unsigned int theGeneration)
+{
+  std::lock_guard<std::mutex> lock(tzset_mutex);
+  if (tzset_generation != theGeneration)
+  {
+    ::tzset();  // sets timezone
+    tzset_standard_offset = -timezone;
+    tzset_generation = theGeneration;
+  }
+  return tzset_standard_offset;
+}
 
 NFmiLocalZone::Info libc_zone_info(std::time_t t)
 {
@@ -90,6 +120,13 @@ NFmiLocalZone::Info libc_zone_info(std::time_t t)
   return info;
 }
 
+std::time_t to_time_t(date::sys_seconds t)
+{
+  return static_cast<std::time_t>(t.time_since_epoch().count());
+}
+
+// ----------------------------------------------------------------------
+
 class LocalZone
 {
  public:
@@ -100,21 +137,14 @@ class LocalZone
     if (t >= itsBegin && t < itsEnd)
       return itsCache;
 
-    if (itsZone == nullptr)
+    if (UsesLibc())
       return libc_zone_info(t);
 
     try
     {
-      const auto info = itsZone->get_info(date::sys_seconds(std::chrono::seconds(t)));
-      const auto begin = static_cast<std::time_t>(info.begin.time_since_epoch().count());
-      const auto end = static_cast<std::time_t>(info.end.time_since_epoch().count());
-
-      // The first and the last range of the zone file are open ended
-      if (begin < first_trusted_time || end > last_trusted_time)
-        return libc_zone_info(t);
-
-      itsBegin = begin;
-      itsEnd = end;
+      const auto info = ZoneInfo(t);
+      itsBegin = to_time_t(info.begin);
+      itsEnd = to_time_t(info.end);
       itsCache.offset = static_cast<long>(info.offset.count());
       itsCache.isdst = (info.save != std::chrono::minutes(0));
       return itsCache;
@@ -136,34 +166,105 @@ class LocalZone
   }
 
  private:
+  bool UsesLibc() const { return itsZone == nullptr && !itsPosixZone; }
+
+  date::sys_info ZoneInfo(std::time_t t) const
+  {
+    const date::sys_seconds tp{std::chrono::seconds(t)};
+    if (itsZone != nullptr)
+      return itsZone->get_info(tp);
+    return itsPosixZone->get_info(tp);
+  }
+
   void Resolve(unsigned int theGeneration)
   {
-    ::tzset();  // sets timezone
-    itsStandardOffset = -timezone;
+    itsGeneration = theGeneration;
     itsBegin = 0;
     itsEnd = 0;
-    itsGeneration = theGeneration;
+    itsZone = nullptr;
+    itsPosixZone.reset();
+
     try
     {
-      // The zone libc uses
-      const char* tz = getenv("TZ");
-      if (tz == nullptr)
-        itsZone = date::current_zone();  // libc uses /etc/localtime too
-      else
+      ResolveZone();
+      if (!UsesLibc())
       {
-        if (*tz == ':')
-          ++tz;
-        itsZone = date::locate_zone(*tz == '\0' ? "UTC" : tz);
+        itsStandardOffset = ZoneStandardOffset();
+        return;
       }
     }
     catch (...)
     {
       itsZone = nullptr;
+      itsPosixZone.reset();
+    }
+    itsStandardOffset = libc_standard_offset(theGeneration);
+  }
+
+  // Choose the zone as glibc does. The zone stays unset if libc must be used.
+  void ResolveZone()
+  {
+    const char* tz = getenv("TZ");
+    if (tz == nullptr)
+    {
+      try
+      {
+        itsZone = date::current_zone();  // from /etc/localtime
+      }
+      catch (...)
+      {
+        // glibc uses UTC if there is no /etc/localtime, libc if it cannot be identified
+        if (::access("/etc/localtime", F_OK) != 0)
+          itsZone = date::locate_zone("UTC");
+      }
+      return;
+    }
+
+    if (*tz == ':')
+      ++tz;
+    if (*tz == '\0')
+    {
+      itsZone = date::locate_zone("UTC");
+      return;
+    }
+    if (*tz == '/')
+      return;  // a path to a zone file is left to libc
+
+    try
+    {
+      itsZone = date::locate_zone(tz);
+      return;
+    }
+    catch (...)
+    {
+    }
+
+    try
+    {
+      itsPosixZone.emplace(tz);  // a POSIX rule string
+    }
+    catch (...)
+    {
+      // left to libc
     }
   }
 
+  // The UTC offset of the current or latest range without daylight saving time. glibc sets
+  // timezone from the current rule of the zone too. The save of a zone read from a zone file
+  // tells only whether daylight saving time is in effect, not its amount.
+  long ZoneStandardOffset() const
+  {
+    auto info = ZoneInfo(std::time(nullptr));
+    for (int i = 0; i < 4 && info.save != std::chrono::minutes(0); i++)
+      info = ZoneInfo(to_time_t(info.begin) - 1);
+    if (info.save == std::chrono::minutes(0))
+      return static_cast<long>(info.offset.count());
+    return static_cast<long>(info.offset.count()) - 3600;
+  }
+
   unsigned int itsGeneration = 0;
-  const date::time_zone* itsZone = nullptr;  // nullptr = use libc
+  const date::time_zone* itsZone = nullptr;      // zone from the database
+  std::optional<Posix::time_zone> itsPosixZone;  // or zone from a POSIX rule string
   long itsStandardOffset = 0;
   std::time_t itsBegin = 0;  // itsCache is valid for itsBegin <= t < itsEnd
   std::time_t itsEnd = 0;
