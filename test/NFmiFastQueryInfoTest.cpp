@@ -1959,6 +1959,113 @@ void globalseam_combined()
 
 // ----------------------------------------------------------------------
 
+// A point slightly outside the west or the south edge of a grid is accepted as a point on the
+// edge. It got the value of the next column or row, since the position in the grid cell was taken
+// from the floor of the grid coordinate while the cell began from the edge.
+
+namespace
+{
+// A 10x10 grid whose values depend on the column and the row, and the temperatures also on the
+// time and the height
+std::unique_ptr<NFmiQueryData> EdgeTestData(const std::vector<float>& theHeights)
+{
+  auto data = TestQueryData::Create(
+      {kFmiTemperature, kFmiWindDirection}, 10, 10, 2, theHeights, kFmiHeight);
+  NFmiFastQueryInfo info(data.get());
+  const auto xsize = info.Grid()->XNumber();
+  for (info.ResetParam(); info.NextParam();)
+    for (info.ResetLevel(); info.NextLevel();)
+      for (info.ResetTime(); info.NextTime();)
+        for (info.ResetLocation(); info.NextLocation();)
+        {
+          const auto column = info.LocationIndex() % xsize;
+          const auto row = info.LocationIndex() / xsize;
+          float value = 100 + 10 * column + row;
+          if (info.Param().GetParamIdent() == kFmiTemperature)
+          {
+            value += 20 * info.TimeIndex();
+            if (!theHeights.empty())
+              value += info.Level()->LevelValue() / 100;
+          }
+          info.FloatValue(value);
+        }
+  return data;
+}
+
+// The value at a grid point at or just outside the edge given the value at the first grid point
+double EdgeValue(const NFmiPoint& theGridPoint, double theFirstValue)
+{
+  return theFirstValue + 10 * std::max(0.0, theGridPoint.X()) + std::max(0.0, theGridPoint.Y());
+}
+}  // namespace
+
+void gridedges()
+{
+  using NFmiStringTools::Convert;
+
+  // Grid points just outside the west edge, the south edge and the south west corner
+  const std::vector<NFmiPoint> points = {
+      NFmiPoint(-0.00005, 0.5), NFmiPoint(0.5, -0.00005), NFmiPoint(-0.00005, -0.00005)};
+
+  std::string msg;
+  auto check = [&msg](const std::string& what, float value, double expected)
+  {
+    if (std::abs(value - expected) > 0.001)
+      msg += "\n\t" + what + ": " + Convert(value) + " instead of " + Convert(expected);
+  };
+
+  auto surfaceData = EdgeTestData({});
+  NFmiFastQueryInfo info(surfaceData.get());
+  info.First();
+  for (const auto& p : points)
+  {
+    const NFmiPoint latlon = info.Grid()->GridToLatLon(p);
+    const std::string where = " at grid point " + Convert(p.X()) + "," + Convert(p.Y());
+
+    info.Param(kFmiTemperature);
+    for (long minutes : {0L, 30L})
+    {
+      const NFmiMetTime t = TestQueryData::Time(minutes);
+      const double expected = EdgeValue(p, 100 + 20 * minutes / 60.0);
+      const std::string what = "temperature" + where + " at +" + Convert(minutes) + " minutes";
+      check(what, info.InterpolatedValue(latlon, t, 360), expected);
+      for (bool sized : {false, true})
+      {
+        auto cache =
+            (sized ? info.CalcLocationCache(latlon, 10, 10) : info.CalcLocationCache(latlon));
+        check("cached " + what + (sized ? " with the grid size" : ""),
+              info.CachedInterpolation(cache, info.CalcTimeCache(t)),
+              expected);
+      }
+    }
+
+    info.Param(kFmiWindDirection);
+    info.Time(TestQueryData::Time(0));
+    check("wind direction" + where, info.InterpolatedValue(latlon), EdgeValue(p, 100));
+
+    info.Param(kFmiTemperature);
+    check("temperature by the grid point" + where,
+          info.FastPressureLevelValue(p.X(), p.Y()),
+          EdgeValue(p, 100));
+  }
+
+  auto heightData = EdgeTestData({100, 500, 1000});
+  NFmiFastQueryInfo hinfo(heightData.get());
+  hinfo.First();
+  hinfo.Param(kFmiTemperature);
+  for (const auto& p : points)
+    check("temperature at 300 m at grid point " + Convert(p.X()) + "," + Convert(p.Y()),
+          hinfo.HeightValue(300, hinfo.Grid()->GridToLatLon(p), TestQueryData::Time(0), 360),
+          EdgeValue(p, 103));
+
+  if (!msg.empty())
+    TEST_FAILED(msg);
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+
 // A sub parameter of the weather which is interpolated by the weather, such as the precipitation
 // form, gets the value of the nearest time from the cached interpolation between the time steps.
 // The values of the sub parameter were interpolated as packed weathers, which gave numbers such
@@ -2279,6 +2386,7 @@ class tests : public tframe::tests
     TEST(globalseam_combined);
     TEST(globalseam_levels);
     TEST(combinedsubparam_cachedtime);
+    TEST(gridedges);
     TEST(crosssectionwindvector);
   }
 };

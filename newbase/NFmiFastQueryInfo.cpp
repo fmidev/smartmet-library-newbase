@@ -4134,9 +4134,11 @@ float NFmiFastQueryInfo::FastPressureLevelValue(double xInd, double yInd)
         MoveLeft();
       float topLeftValue = FloatValue();
 
+      // The corner of the cell is the grid point truncated towards zero, also for a point
+      // slightly outside the west or the south edge of the grid
       auto param = static_cast<FmiParameterName>(Param().GetParamIdent());
-      double dx = xInd - floor(xInd);
-      double dy = yInd - floor(yInd);
+      double dx = std::max(0.0, xInd - std::trunc(xInd));
+      double dy = std::max(0.0, yInd - std::trunc(yInd));
       if (param == kFmiWindVectorMS)
         value = static_cast<float>(NFmiInterpolation::WindVector(
             dx, dy, topLeftValue, topRightValue, bottomLeftValue, bottomRightValue));
@@ -4772,9 +4774,11 @@ float NFmiFastQueryInfo::HeightValue(float theHeight, const NFmiPoint &theLatlon
           topRightValue = HeightValue(theHeight);
         }
 
+        // The corner of the cell is the grid point truncated towards zero, also for a point
+        // slightly outside the west or the south edge of the grid
         auto param = static_cast<FmiParameterName>(Param().GetParamIdent());
-        double dx = gpoint.X() - floor(gpoint.X());
-        double dy = gpoint.Y() - floor(gpoint.Y());
+        double dx = std::max(0.0, gpoint.X() - std::trunc(gpoint.X()));
+        double dy = std::max(0.0, gpoint.Y() - std::trunc(gpoint.Y()));
 
         if (param == kFmiWindVectorMS)
           value = static_cast<float>(NFmiInterpolation::WindVector(

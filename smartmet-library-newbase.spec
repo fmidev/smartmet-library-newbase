@@ -175,6 +175,7 @@ fi
 - Fixed values between the last and the first column of a global grid: the weather and its sub parameters were missing, as was any parameter at a grid point of the first column reached from the east, and a parameter which is not interpolated in space got the value of the western column halfway between the columns instead of the eastern one as inside the grid
 - Fixed values at a pressure or at a height between the last and the first column of a global grid: they were missing
 - Fixed the cached interpolation between time steps of the sub parameters of the weather which are interpolated by the weather, such as the precipitation form: the values were numbers such as -1.6e29. The value is that of the nearest time
+- Fixed values on the west and the south edge of a grid when the conversion to grid coordinates gives a coordinate slightly below zero, as it did on the bottom row of rotated latlon grids: the values were those of the next column or row
 
 * Thu Dec 17 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.17-1.fmi
 - Fixed global grids of at most 600 columns to go around the globe: maps lacked the grid cell between the last and the first column

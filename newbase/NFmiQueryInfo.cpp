@@ -122,6 +122,14 @@ static unsigned long GlobalSeamNearestIndex(const NFmiPoint& theGridPoint, unsig
   return row * theXSize + column;
 }
 
+// The position of a grid coordinate in its grid cell. The corner of the cell is the coordinate
+// truncated towards zero, also for a point slightly outside the west or the south edge of the
+// grid, which is accepted as a point on the edge of the first cell.
+static double CellFraction(double theGridCoordinate)
+{
+  return std::max(0.0, theGridCoordinate - std::trunc(theGridCoordinate));
+}
+
 // The location of a location cache. Between the last and the first column of a global grid
 // there is no location index, the location is the nearest grid point.
 static unsigned long CachedLocationIndex(const NFmiLocationCache& theLocationCache,
@@ -143,7 +151,7 @@ namespace
 // cell is on the edge.
 double CombinedParamCellPosition(double theGridCoordinate)
 {
-  const double position = theGridCoordinate - std::floor(theGridCoordinate);
+  const double position = ::CellFraction(theGridCoordinate);
   if (position < 0.0001)
     return 0;
   if (position > 1 - 0.0001)
@@ -193,8 +201,8 @@ float CornerInterpolation(const std::array<float, 4>& theValues,
   if (param == kFmiWindDirection)
   {
     // The direction is the mean of unit vectors, the wind speed is not needed
-    double dx = gpoint.X() - floor(gpoint.X());
-    double dy = gpoint.Y() - floor(gpoint.Y());
+    double dx = ::CellFraction(gpoint.X());
+    double dy = ::CellFraction(gpoint.Y());
     NFmiInterpolation::WindInterpolator windInterpolator;
     windInterpolator.operator()(kUnitWindSpeed, bottomLeftValue, (1 - dx) * (1 - dy));
     windInterpolator.operator()(kUnitWindSpeed, bottomRightValue, dx * (1 - dy));
@@ -204,28 +212,28 @@ float CornerInterpolation(const std::array<float, 4>& theValues,
     return static_cast<float>(windInterpolator.Direction());
   }
   if (param == kFmiWaveDirection)
-    return static_cast<float>(NFmiInterpolation::ModBiLinear(gpoint.X() - floor(gpoint.X()),
-                                                             gpoint.Y() - floor(gpoint.Y()),
+    return static_cast<float>(NFmiInterpolation::ModBiLinear(::CellFraction(gpoint.X()),
+                                                             ::CellFraction(gpoint.Y()),
                                                              topLeftValue,
                                                              topRightValue,
                                                              bottomLeftValue,
                                                              bottomRightValue));
   if (param == kFmiWindVectorMS)
-    return static_cast<float>(NFmiInterpolation::WindVector(gpoint.X() - floor(gpoint.X()),
-                                                            gpoint.Y() - floor(gpoint.Y()),
+    return static_cast<float>(NFmiInterpolation::WindVector(::CellFraction(gpoint.X()),
+                                                            ::CellFraction(gpoint.Y()),
                                                             topLeftValue,
                                                             topRightValue,
                                                             bottomLeftValue,
                                                             bottomRightValue));
   if (interp == kNearestNonMissing)
-    return static_cast<float>(NFmiInterpolation::NearestNonMissing(gpoint.X() - floor(gpoint.X()),
-                                                                   gpoint.Y() - floor(gpoint.Y()),
+    return static_cast<float>(NFmiInterpolation::NearestNonMissing(::CellFraction(gpoint.X()),
+                                                                   ::CellFraction(gpoint.Y()),
                                                                    topLeftValue,
                                                                    topRightValue,
                                                                    bottomLeftValue,
                                                                    bottomRightValue));
-  return static_cast<float>(NFmiInterpolation::BiLinear(gpoint.X() - floor(gpoint.X()),
-                                                        gpoint.Y() - floor(gpoint.Y()),
+  return static_cast<float>(NFmiInterpolation::BiLinear(::CellFraction(gpoint.X()),
+                                                        ::CellFraction(gpoint.Y()),
                                                         topLeftValue,
                                                         topRightValue,
                                                         bottomLeftValue,
@@ -4833,8 +4841,8 @@ float InterpolateWindDir(std::array<float, 4> &theWDvalues, const NFmiPoint &the
   try
   {
     // The direction is the mean of unit vectors, the wind speed is not needed
-    double dx = theGridPoint.X() - floor(theGridPoint.X());
-    double dy = theGridPoint.Y() - floor(theGridPoint.Y());
+    double dx = ::CellFraction(theGridPoint.X());
+    double dy = ::CellFraction(theGridPoint.Y());
     NFmiInterpolation::WindInterpolator windInterpolator;
     windInterpolator.operator()(kUnitWindSpeed, theWDvalues[0], (1 - dx) * (1 - dy));
     windInterpolator.operator()(kUnitWindSpeed, theWDvalues[1], dx *(1 - dy));
@@ -4855,8 +4863,8 @@ float InterpolateWindVector(std::array<float, 4> &theWindVectorvalues,
 {
   try
   {
-    double dx = theGridPoint.X() - floor(theGridPoint.X());
-    double dy = theGridPoint.Y() - floor(theGridPoint.Y());
+    double dx = ::CellFraction(theGridPoint.X());
+    double dy = ::CellFraction(theGridPoint.Y());
     return static_cast<float>(NFmiInterpolation::WindVector(dx,
                                                             dy,
                                                             theWindVectorvalues[3],
@@ -4890,8 +4898,8 @@ float NFmiQueryInfo::CachedLocationInterpolatedValue(std::array<float, 4> &theVa
     }
     else if (theInterpolationMethod == kNearestPoint)
     {
-      value = static_cast<float>(NFmiInterpolation::NearestPoint(gpoint.X() - floor(gpoint.X()),
-                                                                 gpoint.Y() - floor(gpoint.Y()),
+      value = static_cast<float>(NFmiInterpolation::NearestPoint(::CellFraction(gpoint.X()),
+                                                                 ::CellFraction(gpoint.Y()),
                                                                  theValues[3],
                                                                  theValues[2],
                                                                  theValues[0],
@@ -4899,13 +4907,12 @@ float NFmiQueryInfo::CachedLocationInterpolatedValue(std::array<float, 4> &theVa
     }
     else if (theInterpolationMethod == kNearestNonMissing)
     {
-      value =
-          static_cast<float>(NFmiInterpolation::NearestNonMissing(gpoint.X() - floor(gpoint.X()),
-                                                                  gpoint.Y() - floor(gpoint.Y()),
-                                                                  theValues[3],
-                                                                  theValues[2],
-                                                                  theValues[0],
-                                                                  theValues[1]));
+      value = static_cast<float>(NFmiInterpolation::NearestNonMissing(::CellFraction(gpoint.X()),
+                                                                      ::CellFraction(gpoint.Y()),
+                                                                      theValues[3],
+                                                                      theValues[2],
+                                                                      theValues[0],
+                                                                      theValues[1]));
     }
     else
     {
@@ -4923,8 +4930,8 @@ float NFmiQueryInfo::CachedLocationInterpolatedValue(std::array<float, 4> &theVa
       else if (theParId == kFmiWaveDirection)
       {
         // modulo 360 interpolation
-        value = static_cast<float>(NFmiInterpolation::ModBiLinear(gpoint.X() - floor(gpoint.X()),
-                                                                  gpoint.Y() - floor(gpoint.Y()),
+        value = static_cast<float>(NFmiInterpolation::ModBiLinear(::CellFraction(gpoint.X()),
+                                                                  ::CellFraction(gpoint.Y()),
                                                                   theValues[3],
                                                                   theValues[2],
                                                                   theValues[0],
@@ -4932,8 +4939,8 @@ float NFmiQueryInfo::CachedLocationInterpolatedValue(std::array<float, 4> &theVa
       }
       else
       {
-        value = static_cast<float>(NFmiInterpolation::BiLinear(gpoint.X() - floor(gpoint.X()),
-                                                               gpoint.Y() - floor(gpoint.Y()),
+        value = static_cast<float>(NFmiInterpolation::BiLinear(::CellFraction(gpoint.X()),
+                                                               ::CellFraction(gpoint.Y()),
                                                                theValues[3],
                                                                theValues[2],
                                                                theValues[0],
