@@ -250,16 +250,24 @@ class LocalZone
   }
 
   // The UTC offset of the current or latest range without daylight saving time. glibc sets
-  // timezone from the current rule of the zone too. The save of a zone read from a zone file
-  // tells only whether daylight saving time is in effect, not its amount.
+  // timezone from the current rule of the zone too.
   long ZoneStandardOffset() const
   {
     auto info = ZoneInfo(std::time(nullptr));
     for (int i = 0; i < 4 && info.save != std::chrono::minutes(0); i++)
       info = ZoneInfo(to_time_t(info.begin) - 1);
+
+    const auto offset = static_cast<long>(info.offset.count());
     if (info.save == std::chrono::minutes(0))
-      return static_cast<long>(info.offset.count());
-    return static_cast<long>(info.offset.count()) - 3600;
+      return offset;
+
+    // Daylight saving time all year, as in the POSIX rules "EST5EDT4,0/0,J365/25" and
+    // "XXX3EDT4,0/0,J365/23" (negative). The save of a POSIX rule (also in the footer of a zone
+    // file) is the actual amount, but for the transitions listed in a zone file it is always
+    // one minute, which only tells that daylight saving time is in effect.
+    if (info.save != std::chrono::minutes(1))
+      return offset - static_cast<long>(std::chrono::seconds(info.save).count());
+    return offset - 3600;
   }
 
   unsigned int itsGeneration = 0;
