@@ -1959,6 +1959,56 @@ void globalseam_combined()
 
 // ----------------------------------------------------------------------
 
+// A sub parameter of the weather which is interpolated by the weather, such as the precipitation
+// form, gets the value of the nearest time from the cached interpolation between the time steps.
+// The values of the sub parameter were interpolated as packed weathers, which gave numbers such
+// as -1.6e29.
+
+void combinedsubparam_cachedtime()
+{
+  using NFmiStringTools::Convert;
+
+  auto data = CombinedGlobalData(-180);
+  NFmiFastQueryInfo info(data.get());
+  info.First();
+
+  // The time between the time steps and the time step nearest to it
+  const std::vector<std::pair<long, long>> times = {{20, 0}, {30, 0}, {40, 60}};
+
+  std::string msg;
+  for (auto param : {kFmiPrecipitationForm, kFmiWeatherSymbol3})
+  {
+    if (!info.Param(param))
+      TEST_FAILED("Failed to set parameter " + Convert(static_cast<int>(param)));
+
+    for (const auto& point : {NFmiPoint(-15, 5), NFmiPoint(-7.5, 25), NFmiPoint(10, 0)})
+      for (bool sized : {false, true})
+      {
+        auto cache =
+            (sized ? info.CalcLocationCache(point, 36, 19) : info.CalcLocationCache(point));
+        for (const auto& [minutes, nearest] : times)
+        {
+          const float expected =
+              info.CachedInterpolation(cache, info.CalcTimeCache(TestQueryData::Time(nearest)));
+          const float value =
+              info.CachedInterpolation(cache, info.CalcTimeCache(TestQueryData::Time(minutes)));
+          if (value != expected)
+            msg += "\n\tparameter " + Convert(static_cast<int>(param)) + " at " +
+                   Convert(point.X()) + "," + Convert(point.Y()) + " at +" + Convert(minutes) +
+                   " minutes" + (sized ? " with the grid size" : "") + ": " + Convert(value) +
+                   " instead of " + Convert(expected);
+        }
+      }
+  }
+
+  if (!msg.empty())
+    TEST_FAILED(msg);
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+
 // The seam of a global grid is interpolated as inside the grid also at a pressure or at a
 // height. The values were missing.
 
@@ -2228,6 +2278,7 @@ class tests : public tframe::tests
     TEST(globalseam_anywhere);
     TEST(globalseam_combined);
     TEST(globalseam_levels);
+    TEST(combinedsubparam_cachedtime);
     TEST(crosssectionwindvector);
   }
 };

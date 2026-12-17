@@ -5020,7 +5020,14 @@ float NFmiQueryInfo::CachedTimeInterpolatedValue(float theValue1,
   {
     float offset = theTimeCache.itsOffset;
     if (theInterpolationMethod == kByCombinedParam)
-      return CachedCombinedParamTimeInterpolatedValue(theValue1, theValue2, offset, theParId);
+    {
+      if (theParId == kFmiTotalWindMS || theParId == kFmiWeatherAndCloudiness)
+        return CachedCombinedParamTimeInterpolatedValue(theValue1, theValue2, offset, theParId);
+      // The values of a sub parameter interpolated by its combined parameter, such as the
+      // precipitation form of the weather, are not packed values: the value is that of the
+      // nearest time
+      return (offset <= 0.5 ? theValue1 : theValue2);
+    }
 
     if (theValue1 == kFloatMissing && theValue2 == kFloatMissing)
       return kFloatMissing;
@@ -5080,6 +5087,14 @@ float NFmiQueryInfo::CachedInterpolation(const NFmiLocationCache &theLocationCac
           if (theTimeCache.itsOffset > 0.5F)
             TimeIndex(theTimeCache.itsTimeIndex2);
           value = FloatValue();
+        }
+        else if (interp == kByCombinedParam && IsSubParamUsed())
+        {
+          // A sub parameter interpolated by its combined parameter, such as the precipitation
+          // form of the weather, is interpolated in space at the nearest time
+          if (theTimeCache.itsOffset > 0.5F)
+            TimeIndex(theTimeCache.itsTimeIndex2);
+          value = CachedInterpolation(theLocationCache);
         }
         else
         {
