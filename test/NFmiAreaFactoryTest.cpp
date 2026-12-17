@@ -19,6 +19,7 @@
 #include "NFmiStereographicArea.h"
 #include "NFmiTransverseMercatorArea.h"
 #include "NFmiYKJArea.h"
+#include <fmt/format.h>
 #include <macgyver/Exception.h>
 #include "NFmiLambertConformalConicArea.h"
 #include <regression/tframe.h>
@@ -27,6 +28,7 @@
 #include <iostream>
 #include <memory>
 #include <string>
+#include <vector>
 
 //! Protection against conflicts with global functions
 namespace NFmiAreaFactoryTest
@@ -180,6 +182,75 @@ void create_stereographic()
     std::shared_ptr<NFmiArea> area(NFmiAreaFactory::Create(def));
     if (!(expected == *area))
       TEST_FAILED("Failed to create " + def);
+  }
+
+  TEST_PASSED();
+}
+
+// ----------------------------------------------------------------------
+/*!
+ * \brief Test oblique and south polar stereographic projections against PROJ
+ *
+ * The expected coordinates are from cs2cs for the PROJ definition of the area. The
+ * true latitude of an oblique projection does not change its scale, and the true
+ * latitude of a south polar projection is measured from the south pole.
+ */
+// ----------------------------------------------------------------------
+
+void oblique_stereographic()
+{
+  struct Case
+  {
+    std::string def;
+    double lon;
+    double lat;
+    double x;
+    double y;
+  };
+
+  // clang-format off
+  const std::vector<Case> cases = {
+      {"stereographic,-90,60,60:-9.09870633,51.3,49,72.64208408", -9.09870633, 51.3, 4559686.9981, 2249568.0293},
+      {"stereographic,-90,60,60:-9.09870633,51.3,49,72.64208408", -120, 50, -2109099.0457, -650122.2037},
+      {"stereographic,-90,60:-120,50,-60,70", -60, 70, 1110703.4966, 1385577.5317},
+      {"stereographic,0,-90,-60:-45,-60,135,-60", 0, -60, 0, 3185610},
+      {"stereographic,0,-90,-60:-45,-60,135,-60", 90, -70, 2096326.5010, 0},
+      {"stereographic,0,-90,-60:-45,-60,135,-60", -135, -50, -3059785.7936, -3059785.7936},
+      {"stereographic,20,90,60:10,50,40,70", 20, 60, 0, -3185610}};
+  // clang-format on
+
+  for (const auto& c : cases)
+  {
+    std::shared_ptr<NFmiArea> area(NFmiAreaFactory::Create(c.def));
+
+    const auto bl = area->BottomLeftLatLon();
+    const auto tr = area->TopRightLatLon();
+    if (bl.X() == kFloatMissing || bl.Y() == kFloatMissing || tr.X() == kFloatMissing ||
+        tr.Y() == kFloatMissing)
+      TEST_FAILED("The corners of " + c.def + " are missing");
+
+    const auto xy = area->LatLonToWorldXY(NFmiPoint(c.lon, c.lat));
+    if (std::abs(xy.X() - c.x) > 0.01 || std::abs(xy.Y() - c.y) > 0.01)
+      TEST_FAILED(fmt::format("{}: {},{} should project to {},{}, not to {},{}",
+                              c.def,
+                              c.lon,
+                              c.lat,
+                              c.x,
+                              c.y,
+                              xy.X(),
+                              xy.Y()));
+
+    const auto latlon = area->WorldXYToLatLon(NFmiPoint(c.x, c.y));
+    if (std::abs(latlon.Y() - c.lat) > 1e-7 ||
+        (std::abs(c.lat) < 90 && std::abs(latlon.X() - c.lon) > 1e-7))
+      TEST_FAILED(fmt::format("{}: {},{} should be at {},{}, not at {},{}",
+                              c.def,
+                              c.x,
+                              c.y,
+                              c.lon,
+                              c.lat,
+                              latlon.X(),
+                              latlon.Y()));
   }
 
   TEST_PASSED();
@@ -760,6 +831,7 @@ class tests : public tframe::tests
     TEST(create_ykj);
     TEST(create_mercator);
     TEST(create_stereographic);
+    TEST(oblique_stereographic);
     TEST(create_gnomonic);
     TEST(create_orthographic_centered);
     TEST(create_equidist);

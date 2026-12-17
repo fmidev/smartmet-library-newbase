@@ -24,7 +24,7 @@
 
 Summary: newbase library
 Name: %{SPECNAME}
-Version: 26.12.17
+Version: 26.12.18
 Release: 1%{?dist}.fmi
 License: MIT
 Group: Development/Libraries
@@ -168,6 +168,10 @@ for dir in /usr/lib64/python3*/site-packages; do if [ -L $dir/newbase.so ] ; the
 fi
 
 %changelog
+* Fri Dec 18 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.18-1.fmi
+- Fixed oblique stereographic, gnomonic and Lambert equal area areas whose true latitude is not 90: all their coordinates were missing. As in PROJ, the true latitude now sets the scale of polar projections only
+- Fixed longitudes over 90 degrees from the central meridian in oblique and south polar azimuthal areas
+
 * Thu Dec 17 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.17-1.fmi
 - Fixed global grids of at most 600 columns to go around the globe: maps lacked the grid cell between the last and the first column
 - Fixed point values between the last and the first column of a global grid which does not begin from the point 0,-90: the values were missing

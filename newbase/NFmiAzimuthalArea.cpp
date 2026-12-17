@@ -89,7 +89,6 @@
 #include "NFmiAzimuthalArea.h"
 #include <macgyver/Exception.h>
 #include <macgyver/Hash.h>
-#include <cassert>
 #include <cmath>
 #include <iostream>
 
@@ -97,6 +96,36 @@ using namespace std;
 
 #include "NFmiGlobals.h"
 #include "NFmiVersion.h"
+
+namespace
+{
+// ----------------------------------------------------------------------
+/*!
+ * \brief The scale of the projection plane relative to the tangential plane
+ *
+ * As in PROJ, which makes the spatial reference of the area, the true latitude sets the
+ * scale of polar projections only: the plane of an oblique projection is tangential at its
+ * center. The true latitude of a south polar projection is measured from the south pole.
+ *
+ * \param theTrueLatScaleFactor The scale of a north polar projection
+ * \param theDistance The distance from the perspective point to the center of the Earth
+ */
+// ----------------------------------------------------------------------
+
+double plane_scale_factor(double theTrueLat,
+                          double theCentralLat,
+                          double theTrueLatScaleFactor,
+                          double theDistance)
+{
+  if ((theTrueLat == 90.) || (std::abs(theCentralLat) != 90.))
+    return 1;
+
+  if (theCentralLat == 90.)
+    return theTrueLatScaleFactor;
+
+  return (theDistance + kRearth * std::abs(std::sin(FmiRad(theTrueLat)))) / (theDistance + kRearth);
+}
+}  // namespace
 
 // ----------------------------------------------------------------------
 /*!
@@ -374,9 +403,9 @@ const NFmiPoint NFmiAzimuthalArea::WorldXYToXY(const NFmiPoint &theWorldXYPoint)
  *    otherwise we talk about NON-TANGENTIAL or SECANT CASE
  *
  * \note
- * Applying non-polar case (central latitude other than 90 degrees North)
- * is possible but not tested in this program. Applying both non-tangential
- * projection plane -AND- non-polar case together is NOT ALLOWED in this program!
+ * As in PROJ, the true latitude sets the scale of polar projections only: the
+ * projection plane of a non-polar case is tangential at the center. The true
+ * latitude of a south polar projection is measured from the south pole.
  * FMI defaults to following values: central latitude 90 deg North,
  * true latitude 60 deg North.
  *
@@ -416,9 +445,9 @@ const NFmiPoint NFmiAzimuthalArea::WorldXYToLatLon(const NFmiPoint &theXYPoint) 
     centralLat = itsCentralLatitude.Value();
     centralLon = itsCentralLongitude.Value();
 
-    // See the second NOTE above
-    if ((trueLat != 90.) && (centralLat != 90.))
-      return NFmiPoint(kFloatMissing, kFloatMissing);
+    // See the NOTE above
+    const double scaleFactor = plane_scale_factor(
+        trueLat, centralLat, itsTrueLatScaleFactor, DistanceFromPerspectivePointToCenterOfEarth());
 
     // ----------------------------------------------------------------------------------------
     // STEP 1.
@@ -433,7 +462,7 @@ const NFmiPoint NFmiAzimuthalArea::WorldXYToLatLon(const NFmiPoint &theXYPoint) 
     xWorldTangential = 0.0;
     yWorldTangential = 0.0;
 
-    if (trueLat == 90.)
+    if (scaleFactor == 1.)
     {
       // TANGENTIAL case
 
@@ -446,11 +475,11 @@ const NFmiPoint NFmiAzimuthalArea::WorldXYToLatLon(const NFmiPoint &theXYPoint) 
 
       // (D + kRearth)*xWorld/(D + kRearth*itsTrueLatitude.Sin());
       if (xWorld != 0.0)
-        xWorldTangential = xWorld / itsTrueLatScaleFactor;
+        xWorldTangential = xWorld / scaleFactor;
 
       // (D + kRearth)*yWorld/(D + kRearth*itsTrueLatitude.Sin());
       if (yWorld != 0.0)
-        yWorldTangential = yWorld / itsTrueLatScaleFactor;
+        yWorldTangential = yWorld / scaleFactor;
     }
 
     // ----------------------------------------------------------------------
@@ -499,8 +528,6 @@ const NFmiPoint NFmiAzimuthalArea::WorldXYToLatLon(const NFmiPoint &theXYPoint) 
     }
     else
     {
-      // HUOM! HUOM! Tätä "ei-polaaria" tapausta ei ole testattu!
-
       // NON-POLAR case
 
       // Azimuthal angle for the XY point ON THE TANGENTIAL MAP PLANE
@@ -521,8 +548,13 @@ const NFmiPoint NFmiAzimuthalArea::WorldXYToLatLon(const NFmiPoint &theXYPoint) 
       dlon = asin((sinDelta * cosB) / coslat);
       dlonDeg = FmiDeg(dlon);
 
+      // asin gives at most 90 degrees: the point is farther from the central meridian when
+      // the component of its direction towards the central meridian is negative
+
+      if (xyDist * coslat0 * cosDelta - yWorldTangential * sinlat0 * sinDelta < 0)
+        dlonDeg = 180 - dlonDeg;
+
       // Quadrant check
-      // VOI OLLA ETTEI TÄMÄ TARKASTELU OLE RIITTÄVÄ!
       if (xWorld > 0.0)
         lonDeg = NFmiLongitude(centralLon + dlonDeg, PacificView()).Value();
       else
@@ -554,10 +586,10 @@ const NFmiPoint NFmiAzimuthalArea::WorldXYToLatLon(const NFmiPoint &theXYPoint) 
  *    about NON-TANGENTIAL or SECANT CASE
  *
  * \note
- * Aapplying non-polar case (central latitude other than 90 degrees North) is possible
- * but not tested in this program. Applying both non-tangential projection plane
- * -AND- non-polar case together is NOT ALLOWED in this program!
- *  FMI defaults to following values: central latitude 90 deg North, true
+ * As in PROJ, the true latitude sets the scale of polar projections only: the
+ * projection plane of a non-polar case is tangential at the center. The true
+ * latitude of a south polar projection is measured from the south pole.
+ * FMI defaults to following values: central latitude 90 deg North, true
  * latitude 60 deg North.
  *
  * \param theLatLonPoint The geodetic coordinates to be converted
@@ -590,13 +622,9 @@ const NFmiPoint NFmiAzimuthalArea::LatLonToWorldXY(const NFmiPoint &theLatLonPoi
     centralLat = itsCentralLatitude.Value();
     centralLon = itsCentralLongitude.Value();
 
-    if ((trueLat != 90.) && (centralLat != 90.))
-    {
-      // Jos tullaan t�h�n, projektion parametrit eiv�t ole sallittuja, muuta centralLat arvoon
-      // 90!!!!!!!
-      assert(!((trueLat != 90.) && (centralLat != 90.)));
-      return NFmiPoint::gMissingLatlon;
-    }
+    // See the NOTE above
+    const double scaleFactor = plane_scale_factor(
+        trueLat, centralLat, itsTrueLatScaleFactor, DistanceFromPerspectivePointToCenterOfEarth());
 
     lat0 = FmiRad(centralLat);
     lat = FmiRad(theLatLonPoint.Y());
@@ -656,9 +684,9 @@ const NFmiPoint NFmiAzimuthalArea::LatLonToWorldXY(const NFmiPoint &theLatLonPoi
     xWorld = 0.0;
     yWorld = 0.0;
 
-    if (trueLat == 90.)
+    if (scaleFactor == 1.)
     {
-      // Cutting plane is already tangential to north pole - nothing to do.
+      // Cutting plane is already tangential at the center - nothing to do.
       if (xWorldTangential != 0.0)
         xWorld = xWorldTangential;
 
@@ -669,11 +697,11 @@ const NFmiPoint NFmiAzimuthalArea::LatLonToWorldXY(const NFmiPoint &theLatLonPoi
     {
       // xWorldTangential*(D + kRearth*itsTrueLatitude.Sin())/(D + kRearth)
       if (xWorldTangential != 0.0)
-        xWorld = xWorldTangential * itsTrueLatScaleFactor;
+        xWorld = xWorldTangential * scaleFactor;
 
       // yWorldTangential*(D + kRearth*itsTrueLatitude.Sin())/(D + kRearth)
       if (yWorldTangential != 0.0)
-        yWorld = yWorldTangential * itsTrueLatScaleFactor;
+        yWorld = yWorldTangential * scaleFactor;
     }
 
     return NFmiPoint(xWorld, yWorld);
