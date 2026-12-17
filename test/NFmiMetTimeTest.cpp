@@ -5,6 +5,7 @@
  */
 // ======================================================================
 
+#include "NFmiLocalZone.h"
 #include "NFmiMetTime.h"
 #include "NFmiStaticTime.h"
 #include "NFmiString.h"
@@ -12,10 +13,12 @@
 #include <macgyver/DateTime.h>
 #include <macgyver/LocalDateTime.h>
 #include <regression/tframe.h>
+#include <atomic>
 #include <cstdlib>
 #include <ctime>
 #include <iostream>
 #include <string>
+#include <thread>
 
 using namespace std;
 using Fmi::date_time::time_from_string;
@@ -242,6 +245,64 @@ class TZGuard
 };
 }  // namespace
 
+void local_zone_regressions()
+{
+  struct Case
+  {
+    const char* tz;
+    long standard;
+    long winterOffset;
+    bool winterDst;
+    long summerOffset;
+    bool summerDst;
+  };
+  const Case cases[] = {
+      {"/usr/share/zoneinfo/Europe/Helsinki", 7200, 7200, false, 10800, true},
+      {"/usr/share/zoneinfo/Australia/Lord_Howe", 37800, 39600, true, 37800, false},
+      {"AAA0BBB0,M3.2.0,M11.1.0", 0, 0, false, 0, true},
+      {"AAA0BBB0:00:30,M3.2.0,M11.1.0", 0, 0, false, -30, true},
+      {"AAA0BBB-0:01,0/0,J365/24:01", 0, 60, true, 60, true},
+      {"AAA0BBB-0:00:30,0/0,J365/24:00:30", 0, 30, true, 30, true},
+      {"AAA0BBB-2,0/0,J365/26", 0, 7200, true, 7200, true}};
+  const std::time_t winter = 1768478400;  // 2026-01-15 12:00 UTC
+  const std::time_t summer = 1782907200;  // 2026-07-01 12:00 UTC
+  for (const auto& c : cases)
+  {
+    TZGuard guard(c.tz);
+    if (NFmiLocalZone::StandardOffset() != c.standard)
+      TEST_FAILED(std::string(c.tz) + ": incorrect standard offset");
+    const auto january = NFmiLocalZone::InfoAt(winter);
+    const auto july = NFmiLocalZone::InfoAt(summer);
+    if (january.offset != c.winterOffset || january.isdst != c.winterDst ||
+        july.offset != c.summerOffset || july.isdst != c.summerDst ||
+        (NFmiLocalZone::LocalTime(summer).tm_isdst > 0) != c.summerDst)
+      TEST_FAILED(std::string(c.tz) + ": incorrect local timezone information");
+  }
+  {
+    TZGuard guard("/usr/share/zoneinfo/Europe/Helsinki");
+    std::atomic<bool> running{true};
+    std::thread other([&running]
+                      {
+                        const std::time_t now = std::time(nullptr);
+                        struct tm parts{};
+                        while (running.load())
+                          ::localtime_r(&now, &parts);
+                      });
+    bool correct = true;
+    for (int i = 0; i < 1000; ++i)
+    {
+      NFmiLocalZone::Reset();
+      if (NFmiLocalZone::StandardOffset() != 7200)
+        correct = false;
+    }
+    running.store(false);
+    other.join();
+    if (!correct)
+      TEST_FAILED("Concurrent libc conversions produced an incorrect standard offset");
+  }
+  TEST_PASSED();
+}
+
 void zone_from_local_date_time()
 {
   struct Case
@@ -430,6 +491,7 @@ class tests : public tframe::tests
     TEST(construct_from_local_date_time);
     TEST(previousmettime_months);
     TEST(now);
+    TEST(local_zone_regressions);
     TEST(zone_from_local_date_time);
     TEST(zone_difference_from_longitude);
     TEST(zone_difference_from_machine);
