@@ -19,11 +19,11 @@
  *
  * The zone is chosen as glibc chooses it: TZ if it is set, otherwise
  * /etc/localtime, and UTC if that is missing. A zone name is looked up in
- * the time zone database and a POSIX rule string such as
- * "EET-2EEST,M3.5.0/3,M10.5.0/4" is parsed with the Posix::time_zone of
- * the date library. The rule in the footer of a zone file, which covers
- * the times after the last transition listed in the file, is handled by
- * macgyver (version 26.12.3 or later).
+ * the time zone database, and a POSIX rule string such as
+ * "EET-2EEST,M3.5.0/3,M10.5.0/4" becomes a zone of the date library with
+ * date::time_zone::locate_posix_zone of macgyver. The rule in the footer
+ * of a zone file, which covers the times after the last transition listed
+ * in the file, is handled by macgyver too.
  *
  * libc is used only when the zone cannot be resolved otherwise, for
  * example when TZ is a path to a zone file. Then tzset is called once for
@@ -46,6 +46,7 @@
 #include <cstdlib>
 #include <mutex>
 #include <optional>
+#include <string>
 #include <unistd.h>
 #endif
 
@@ -176,14 +177,11 @@ class LocalZone
   }
 
  private:
-  bool UsesLibc() const { return itsZone == nullptr && !itsPosixZone; }
+  bool UsesLibc() const { return itsZone == nullptr; }
 
   date::sys_info ZoneInfo(std::time_t t) const
   {
-    const date::sys_seconds tp{std::chrono::seconds(t)};
-    if (itsZone != nullptr)
-      return itsZone->get_info(tp);
-    return itsPosixZone->get_info(tp);
+    return itsZone->get_info(date::sys_seconds{std::chrono::seconds(t)});
   }
 
   void Resolve(unsigned int theGeneration)
@@ -192,26 +190,26 @@ class LocalZone
     itsBegin = 0;
     itsEnd = 0;
     itsZone = nullptr;
-    itsPosixZone.reset();
 
     try
     {
-      ResolveZone();  // sets the standard offset of a POSIX rule string
+      const auto posix_standard_offset = ResolveZone();
       if (itsZone != nullptr)
-        itsStandardOffset = ZoneStandardOffset();
-      if (!UsesLibc())
+      {
+        itsStandardOffset = (posix_standard_offset ? *posix_standard_offset : ZoneStandardOffset());
         return;
+      }
     }
     catch (...)
     {
       itsZone = nullptr;
-      itsPosixZone.reset();
     }
     itsStandardOffset = libc_standard_offset(theGeneration);
   }
 
-  // Choose the zone as glibc does. The zone stays unset if libc must be used.
-  void ResolveZone()
+  // Choose the zone as glibc does. The zone stays unset if libc must be used. Returns the
+  // standard offset of a POSIX rule string.
+  std::optional<long> ResolveZone()
   {
     const char* tz = getenv("TZ");
     if (tz == nullptr)
@@ -226,7 +224,7 @@ class LocalZone
         if (::access("/etc/localtime", F_OK) != 0)
           itsZone = date::locate_zone("UTC");
       }
-      return;
+      return {};
     }
 
     if (*tz == ':')
@@ -234,48 +232,49 @@ class LocalZone
     if (*tz == '\0')
     {
       itsZone = date::locate_zone("UTC");
-      return;
+      return {};
     }
     if (*tz == '/')
-      return;  // a path to a zone file is left to libc
+      return {};  // a path to a zone file is left to libc
 
     try
     {
       itsZone = date::locate_zone(tz);
-      return;
+      return {};
     }
     catch (...)
     {
     }
 
-    try
+    // A POSIX rule string, nullptr if it is not one
+    const auto* zone = date::time_zone::locate_posix_zone(tz);
+    if (zone == nullptr)
+      return {};
+
+    // The standard offset as glibc sets timezone, from the canonical form of the rule. It
+    // cannot be deduced from the sys_info of the zone in general: a save of less than a minute
+    // is rounded up to a minute, and with daylight saving time all year a save of exactly one
+    // minute would be taken for the flag of a zone file.
+    const std::string rule = zone->name();
+    std::string name;
+    auto pos = Posix::detail::read_name(rule, 0, name);
+    std::chrono::seconds standard;
+    pos = Posix::detail::read_signed_time(rule, pos, standard);
+    if (pos < rule.size())
     {
-      itsPosixZone.emplace(tz);  // a POSIX rule string
-      const std::string rule(tz);
-      std::string name;
-      auto pos = Posix::detail::read_name(rule, 0, name);
-      std::chrono::seconds standard;
-      pos = Posix::detail::read_signed_time(rule, pos, standard);
-      itsStandardOffset = -static_cast<long>(standard.count());
-      if (pos < rule.size())
+      name.clear();
+      pos = Posix::detail::read_name(rule, pos, name);
+      if (!name.empty() && pos < rule.size() && rule[pos] != ',')
       {
-        name.clear();
-        pos = Posix::detail::read_name(rule, pos, name);
-        if (!name.empty() && pos < rule.size() && rule[pos] != ',')
-        {
-          std::chrono::seconds daylight;
-          Posix::detail::read_signed_time(rule, pos, daylight);
-          // sys_info.save rounds up to minutes and cannot represent these DST states.
-          if (daylight >= standard && daylight - standard < std::chrono::minutes(1))
-            itsPosixZone.reset();
-        }
+        std::chrono::seconds daylight;
+        Posix::detail::read_signed_time(rule, pos, daylight);
+        // sys_info.save rounds up to minutes and cannot represent these DST states: left to libc
+        if (daylight >= standard && daylight - standard < std::chrono::minutes(1))
+          return {};
       }
     }
-    catch (...)
-    {
-      // left to libc
-      itsPosixZone.reset();
-    }
+    itsZone = zone;
+    return -static_cast<long>(standard.count());
   }
 
   // The UTC offset of the current or latest range without daylight saving time in a zone from
@@ -300,8 +299,7 @@ class LocalZone
   }
 
   unsigned int itsGeneration = 0;
-  const date::time_zone* itsZone = nullptr;      // zone from the database
-  std::optional<Posix::time_zone> itsPosixZone;  // or zone from a POSIX rule string
+  const date::time_zone* itsZone = nullptr;  // nullptr = use libc
   long itsStandardOffset = 0;
   std::time_t itsBegin = 0;  // itsCache is valid for itsBegin <= t < itsEnd
   std::time_t itsEnd = 0;
