@@ -196,12 +196,11 @@ class LocalZone
 
     try
     {
-      ResolveZone();
-      if (!UsesLibc())
-      {
+      ResolveZone();  // sets the standard offset of a POSIX rule string
+      if (itsZone != nullptr)
         itsStandardOffset = ZoneStandardOffset();
+      if (!UsesLibc())
         return;
-      }
     }
     catch (...)
     {
@@ -257,7 +256,7 @@ class LocalZone
       auto pos = Posix::detail::read_name(rule, 0, name);
       std::chrono::seconds standard;
       pos = Posix::detail::read_signed_time(rule, pos, standard);
-      itsPosixStandardOffset = -static_cast<long>(standard.count());
+      itsStandardOffset = -static_cast<long>(standard.count());
       if (pos < rule.size())
       {
         name.clear();
@@ -279,13 +278,10 @@ class LocalZone
     }
   }
 
-  // The UTC offset of the current or latest range without daylight saving time. glibc sets
-  // timezone from the current rule of the zone too.
+  // The UTC offset of the current or latest range without daylight saving time in a zone from
+  // the database. glibc sets timezone from the current rule of the zone too.
   long ZoneStandardOffset() const
   {
-    if (itsPosixZone)
-      return itsPosixStandardOffset;
-
     auto info = ZoneInfo(std::time(nullptr));
     for (int i = 0; i < 4 && info.save != std::chrono::minutes(0); i++)
       info = ZoneInfo(to_time_t(info.begin) - 1);
@@ -294,10 +290,10 @@ class LocalZone
     if (info.save == std::chrono::minutes(0))
       return offset;
 
-    // Daylight saving time all year, as in the POSIX rules "EST5EDT4,0/0,J365/25" and
-    // "XXX3EDT4,0/0,J365/23" (negative). The save in a zone file footer is the actual amount,
-    // but for transitions listed in a zone file it is always one minute, which only tells that
-    // daylight saving time is in effect.
+    // Daylight saving time all year, as in a zone file footer rule such as
+    // "EST5EDT4,0/0,J365/25" or "XXX3EDT4,0/0,J365/23" (negative). The save of the footer rule
+    // is the actual amount, but for transitions listed in a zone file it is always one minute,
+    // which only tells that daylight saving time is in effect.
     if (info.save != std::chrono::minutes(1))
       return offset - static_cast<long>(std::chrono::seconds(info.save).count());
     return offset - 3600;
@@ -306,7 +302,6 @@ class LocalZone
   unsigned int itsGeneration = 0;
   const date::time_zone* itsZone = nullptr;      // zone from the database
   std::optional<Posix::time_zone> itsPosixZone;  // or zone from a POSIX rule string
-  long itsPosixStandardOffset = 0;
   long itsStandardOffset = 0;
   std::time_t itsBegin = 0;  // itsCache is valid for itsBegin <= t < itsEnd
   std::time_t itsEnd = 0;
