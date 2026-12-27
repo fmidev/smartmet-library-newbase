@@ -39,12 +39,12 @@ BuildRequires: gdal312-devel
 BuildRequires: geos313-devel
 BuildRequires: make
 BuildRequires: rpm-build
-BuildRequires: smartmet-library-macgyver-devel >= 26.12.3
+BuildRequires: smartmet-library-macgyver-devel >= 26.12.27
 BuildRequires: smartmet-library-gis-devel >= 26.12.3
 %if %{with tests}
 BuildRequires: smartmet-library-regression
 %endif
-Requires: smartmet-library-macgyver >= 26.12.3
+Requires: smartmet-library-macgyver >= 26.12.27
 Requires: smartmet-library-gis >= 26.12.3
 Requires: %{smartmet_boost}-iostreams
 Requires: %{smartmet_boost}-regex
@@ -60,8 +60,8 @@ Requires: geos313
 #TestRequires: make
 #TestRequires: postgresql15-libs
 #TestRequires: smartmet-library-gis-devel >= 26.12.3
-#TestRequires: smartmet-library-macgyver-devel >= 26.12.3
-#TestRequires: smartmet-library-macgyver >= 26.12.3
+#TestRequires: smartmet-library-macgyver-devel >= 26.12.27
+#TestRequires: smartmet-library-macgyver >= 26.12.27
 #TestRequires: smartmet-test-data >= 26.10.30
 #TestRequires: smartmet-library-gis >= 26.12.3
 #TestRequires: smartmet-library-regression
@@ -121,7 +121,7 @@ Summary: FMI newbase development files
 Provides: %{SPECNAME}-devel
 Requires: %{SPECNAME} = %{version}-%{release}
 Requires: smartmet-library-gis-devel >= 26.12.3
-Requires: smartmet-library-macgyver-devel >= 26.12.3
+Requires: smartmet-library-macgyver-devel >= 26.12.27
 Requires: %{smartmet_boost}-devel
 Obsoletes: libsmartmet-newbase-devel < 16.12.19
 
