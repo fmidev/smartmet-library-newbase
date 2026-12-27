@@ -24,7 +24,7 @@
 
 Summary: newbase library
 Name: %{SPECNAME}
-Version: 26.12.18
+Version: 26.12.27
 Release: 1%{?dist}.fmi
 License: MIT
 Group: Development/Libraries
@@ -168,6 +168,9 @@ for dir in /usr/lib64/python3*/site-packages; do if [ -L $dir/newbase.so ] ; the
 fi
 
 %changelog
+* Sun Dec 27 2026 Andris Pavēnis <andris.pavenis@fmi.fi> 26.12.27-1.fmi
+- Add posix timezone support
+
 * Fri Dec 18 2026 Mika Heiskanen <mika.heiskanen@fmi.fi> - 26.12.18-1.fmi
 - Fixed oblique stereographic, gnomonic and Lambert equal area areas whose true latitude is not 90: all their coordinates were missing. As in PROJ, the true latitude now sets the scale of polar projections only
 - Fixed longitudes over 90 degrees from the central meridian in oblique and south polar azimuthal areas
