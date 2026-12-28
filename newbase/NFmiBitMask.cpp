@@ -105,7 +105,8 @@ void NFmiBitMask::CalculateMaskProperties(const unsigned long& theSize)
   {
     itsSize = theSize;  // The number of BITS to be stored in mask array
 
-    itsNumberOfBitsInLong = sizeof(long) * 8;
+    // itsNumberOfBitsInLong is a constant shared by all masks and is not to be set here:
+    // the masks are created by several threads.
 
     if (theSize % itsNumberOfBitsInLong == 0)
       itsNumberOfLongsInMask = theSize / itsNumberOfBitsInLong;
@@ -364,7 +365,6 @@ NFmiBitMask& NFmiBitMask::operator=(const NFmiBitMask& theBitMask)
   try
   {
     itsSize = theBitMask.Size();
-    itsNumberOfBitsInLong = theBitMask.itsNumberOfBitsInLong;
     itsNumberOfBytesInMask = theBitMask.itsNumberOfBytesInMask;
     itsNumberOfLongsInMask = theBitMask.itsNumberOfLongsInMask;
 

@@ -7,7 +7,9 @@
 
 #pragma once
 
+#include <atomic>
 #include <iosfwd>
+#include <utility>
 #include <vector>
 
 class NFmiPoint;
@@ -16,6 +18,34 @@ class NFmiSvgPath
 {
  public:
   NFmiSvgPath();
+
+  // The bounding box is not copied but calculated again when needed, since the path
+  // copied from may be calculating its own in another thread at the very moment.
+  NFmiSvgPath(const NFmiSvgPath& theOther) : itsData(theOther.itsData) {}
+  NFmiSvgPath(NFmiSvgPath&& theOther) noexcept : itsData(std::move(theOther.itsData))
+  {
+    theOther.itsBBoxValid = false;
+  }
+  NFmiSvgPath& operator=(const NFmiSvgPath& theOther)
+  {
+    if (this != &theOther)
+    {
+      itsBBoxValid = false;
+      itsData = theOther.itsData;
+    }
+    return *this;
+  }
+  NFmiSvgPath& operator=(NFmiSvgPath&& theOther) noexcept
+  {
+    if (this != &theOther)
+    {
+      itsBBoxValid = false;
+      itsData = std::move(theOther.itsData);
+      theOther.itsBBoxValid = false;
+    }
+    return *this;
+  }
+  ~NFmiSvgPath() = default;
 
   //! Undocumented
   enum ElementType
@@ -76,8 +106,11 @@ class NFmiSvgPath
 
   storage_type itsData;
 
-  // Hidden bounding box information for faster isInside implementation
-  mutable bool itsBBoxValid = false;
+  // Hidden bounding box information for faster isInside implementation. The box is
+  // calculated by the first IsInside call, and several threads may be calling it for the
+  // same path at the same time: the limits are set with a mutex locked before the flag is
+  // set, and are not changed while the flag is set.
+  mutable std::atomic<bool> itsBBoxValid{false};
   mutable double itsMinX = 0;
   mutable double itsMinY = 0;
   mutable double itsMaxX = 0;

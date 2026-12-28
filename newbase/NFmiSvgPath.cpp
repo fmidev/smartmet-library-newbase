@@ -22,6 +22,7 @@
 #include "NFmiPoint.h"
 #include <macgyver/Exception.h>
 #include <cctype>
+#include <mutex>
 #include <sstream>
 #include <string>
 
@@ -512,6 +513,19 @@ std::istream& NFmiSvgPath::Read(std::istream& file)
 
 void NFmiSvgPath::UpdateBoundingBox() const
 {
+  // One mutex for all paths: the box is calculated only once for each path
+  static std::mutex mutex;
+  std::lock_guard<std::mutex> lock(mutex);
+
+  if (itsBBoxValid)
+    return;  // another thread was faster
+
+  bool valid = false;
+  double minx = 0;
+  double miny = 0;
+  double maxx = 0;
+  double maxy = 0;
+
   for (const auto& it : itsData)
   {
     switch (it.itsType)
@@ -522,22 +536,33 @@ void NFmiSvgPath::UpdateBoundingBox() const
       case kElementMoveto:
       case kElementLineto:
       {
-        if (!itsBBoxValid)
+        if (!valid)
         {
-          itsMinX = itsMaxX = it.itsX;
-          itsMinY = itsMaxY = it.itsY;
-          itsBBoxValid = true;
+          minx = maxx = it.itsX;
+          miny = maxy = it.itsY;
+          valid = true;
         }
         else
         {
-          itsMinX = FmiMin(itsMinX, it.itsX);
-          itsMinY = FmiMin(itsMinY, it.itsY);
-          itsMaxX = FmiMax(itsMaxX, it.itsX);
-          itsMaxY = FmiMax(itsMaxY, it.itsY);
+          minx = FmiMin(minx, it.itsX);
+          miny = FmiMin(miny, it.itsY);
+          maxx = FmiMax(maxx, it.itsX);
+          maxy = FmiMax(maxy, it.itsY);
         }
       }
     }
   }
+
+  if (!valid)
+    return;
+
+  // The flag is set last: the threads which see it set must see the final limits
+
+  itsMinX = minx;
+  itsMinY = miny;
+  itsMaxX = maxx;
+  itsMaxY = maxy;
+  itsBBoxValid = true;
 }
 
 // ----------------------------------------------------------------------

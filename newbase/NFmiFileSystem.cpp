@@ -10,6 +10,7 @@
 #include "NFmiFileString.h"
 #include "NFmiString.h"
 #include "NFmiStringTools.h"
+#include <atomic>
 #include <macgyver/Exception.h>
 #include <macgyver/FileSystem.h>
 #include <algorithm>
@@ -1323,7 +1324,7 @@ std::string TemporaryFile(const std::string& thePath)
   if (!DirectoryReadable(thePath))
     throw Fmi::Exception(BCP, "Directory '" + thePath + "' does not exist or is not readable");
 
-  static unsigned long counter = 0;
+  static std::atomic<unsigned long> counter{0};
 
   for (int attempts = 0; attempts < 10; ++attempts)
   {
